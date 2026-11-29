@@ -50,7 +50,13 @@ export async function listPaymentRecords(f: PaymentFilter = {}): Promise<Payment
   let q = db().from('ls_bill_payments')
     .select('id, amount, pay_date, method, reference, note, photo_path, extra_photo_paths, created_by, created_at, updated_at, bill:ls_bills!inner(id, bill_no, supplier:ls_suppliers(name), req:ls_requisitions!inner(id, req_no, description, total, slip_photo_path, extra_photo_paths, project:ls_projects(code)))')
     .order('pay_date', { ascending: false }).order('created_at', { ascending: false }).limit(1000)
-  if (f.reqNo) q = q.eq('bill.req.req_no', f.reqNo)
+  if (f.reqNo) {
+    // Match the current number or any number it had before.
+    const { data: reqs } = await db().from('ls_requisitions').select('id').or(`req_no.eq.${f.reqNo},previous_req_nos.cs.{${f.reqNo}}`)
+    const ids = ((reqs ?? []) as Array<{ id: string }>).map((r) => r.id)
+    if (!ids.length) return []
+    q = q.in('bill.req.id', ids)
+  }
   if (f.from) q = q.gte('pay_date', f.from)
   if (f.to) q = q.lte('pay_date', f.to)
   if (f.min !== undefined) q = q.gte('amount', f.min)

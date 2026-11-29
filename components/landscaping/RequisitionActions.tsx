@@ -3,13 +3,13 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, Check, CheckCheck, FileDown, Pencil, Send, Trash2, Undo2, X } from 'lucide-react'
+import { BadgeCheck, Check, CheckCheck, FileDown, Hash, Pencil, Send, Trash2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Textarea } from '@/components/ui/Textarea'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
-import { advanceRequisition, cancelRequisition, deleteRequisition, rejectRequisition, selfApproveRequisition, submitRequisition } from '@/lib/actions/landscaping'
-import { canActOnRequisition, canSelfApprove, deleteRule, editRule, formatReqNo } from '@/lib/landscaping/money'
+import { advanceRequisition, cancelRequisition, changeRequisitionNumber, deleteRequisition, rejectRequisition, selfApproveRequisition, submitRequisition } from '@/lib/actions/landscaping'
+import { canActOnRequisition, canSelfApprove, deleteRule, editRule, formatReqNo, renumberRule } from '@/lib/landscaping/money'
 import { Input } from '@/components/ui/Input'
 import { formatBDT } from '@/lib/formatters/currency'
 import { safeCall } from '@/lib/actions/safe-call'
@@ -29,6 +29,9 @@ export function RequisitionActions({ req, me, hasBills }: {
   const [pending, start] = useTransition()
   const [busy, setBusy] = useState<string | null>(null)
   const [rejectOpen, setRejectOpen] = useState(false)
+  const [numOpen, setNumOpen] = useState(false)
+  const [newNo, setNewNo] = useState('')
+  const [numReason, setNumReason] = useState('')
   const [note, setNote] = useState('')
   const [approveOpen, setApproveOpen] = useState(false)
   const [approverName, setApproverName] = useState(req.paper_approved_by || me.name)
@@ -40,7 +43,7 @@ export function RequisitionActions({ req, me, hasBills }: {
       const r = await safeCall(fn)
       setBusy(null)
       if (!r.success) { toast.error(r.error); return }
-      toast.success(done); setRejectOpen(false); setApproveOpen(false); setNote('')
+      toast.success(done); setRejectOpen(false); setApproveOpen(false); setNumOpen(false); setNote('')
       if (key === 'delete' || key === 'cancel') { router.push('/landscaping/requisitions'); return }
       router.refresh()
     })
@@ -56,6 +59,7 @@ export function RequisitionActions({ req, me, hasBills }: {
   // Approver/admin on their own requisition: approve in one step (the normal check → approve still applies to others').
   const canApproveSelf = mine && canSelfApprove(req.status, me).ok
   const canDelete = deleteRule(req.status, hasBills, mine, me.is_admin).ok
+  const canRenumber = renumberRule(req.status, mine, me.is_admin).ok
   const canCancel = !hasBills && !['cancelled'].includes(req.status) && (mine || me.is_admin) && req.status !== 'approved'
 
   const outline = cn(TAP, 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50')
@@ -112,7 +116,7 @@ export function RequisitionActions({ req, me, hasBills }: {
           <FileDown size={14} /> Slip PDF
         </a>
       </div>
-      {(canCancel || canDelete) && (
+      {(canCancel || canDelete || canRenumber) && (
         <div className="flex flex-wrap gap-1 border-t border-gray-100 pt-1 sm:contents">
           {canCancel && (
             <Button size="md" variant="ghost" className={cn(quiet, 'text-gray-600 sm:ml-auto')} loading={pending && busy === 'cancel'}
@@ -121,6 +125,11 @@ export function RequisitionActions({ req, me, hasBills }: {
                 run('cancel', () => cancelRequisition(req.id), 'Requisition cancelled — its number is free again')
               }}>
               <X size={14} /> Cancel requisition
+            </Button>
+          )}
+          {canRenumber && (
+            <Button size="md" variant="ghost" className={quiet} onClick={() => { setNewNo(''); setNumReason(''); setNumOpen(true) }}>
+              <Hash size={14} /> Change number
             </Button>
           )}
           {canDelete && (
@@ -134,6 +143,17 @@ export function RequisitionActions({ req, me, hasBills }: {
           )}
         </div>
       )}
+      <Modal open={numOpen} onClose={() => setNumOpen(false)} title={`Change number of Req ${formatReqNo(req.req_no)}`}
+        footer={<><Button variant="outline" size="md" onClick={() => setNumOpen(false)}>Close</Button>
+          <Button variant="primary" size="md" loading={pending && busy === 'renumber'} disabled={!Number(newNo) || !numReason.trim()}
+            onClick={() => run('renumber', () => changeRequisitionNumber(req.id, Number(newNo), numReason),
+              `Number changed to ${formatReqNo(Number(newNo))} — ${formatReqNo(req.req_no)} kept in its history`)}>Change number</Button></>}>
+        <div className="space-y-3">
+          <Input label="New requisition number" inputMode="numeric" placeholder="e.g. 00053" value={newNo} onChange={(e) => setNewNo(e.target.value.replace(/\D/g, ''))} />
+          <Textarea label="Why is it changing? (required)" rows={2} placeholder="e.g. paper slip says 00053" value={numReason} onChange={(e) => setNumReason(e.target.value)} />
+          <p className="text-xs text-gray-500">The old number {formatReqNo(req.req_no)} is kept in this requisition's history, with your name, the date and the reason, and searching for it still finds this requisition. Bills downloaded from now on are stamped with the new number.</p>
+        </div>
+      </Modal>
       <Modal open={approveOpen} onClose={() => setApproveOpen(false)} title={`Approve ${label}`}
         footer={<><Button variant="outline" size="md" className={TAP} onClick={() => setApproveOpen(false)}>Close</Button>
           <Button variant="primary" size="md" className={TAP} loading={pending && busy === 'self'} disabled={!approverName.trim()}

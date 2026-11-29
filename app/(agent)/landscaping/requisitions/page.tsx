@@ -37,7 +37,7 @@ export default async function RequisitionsPage({ searchParams }: { searchParams:
   const filter = FILTERS.find((f) => f.key === status) ?? FILTERS[0]
   const qDigits = q.replace(/\D/g, '')
   const rows = all.filter((r) => filter.test(r, meId)).filter((r) => !q
-    || (qDigits && String(r.req_no).includes(String(Number(qDigits))))
+    || (qDigits && [r.req_no, ...r.previous_req_nos].some((no) => String(no).includes(String(Number(qDigits)))))
     || r.description.toLowerCase().includes(q)
     || (r.department ?? '').toLowerCase().includes(q)
     || (r.requested_by_name ?? '').toLowerCase().includes(q)
@@ -90,6 +90,7 @@ export default async function RequisitionsPage({ searchParams }: { searchParams:
                     <span className="font-mono text-sm font-semibold text-gray-900">{formatReqNo(r.req_no)}</span>
                     <LsStatus status={r.status} />
                     {r.from_paper && <LsTag>Paper</LsTag>}
+                    {r.previous_req_nos.length > 0 && <span className="text-[11px] text-gray-500">was {r.previous_req_nos.map(formatReqNo).join(', ')}</span>}
                   </div>
                   <p className="mt-0.5 truncate text-sm text-gray-700">{r.description}</p>
                   <p className="text-xs text-gray-500">{[

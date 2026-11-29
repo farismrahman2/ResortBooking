@@ -157,3 +157,19 @@ describe('self-approval and delete', () => {
     expect(deleteRule('draft', false, false, false).ok).toBe(false)
   })
 })
+
+import { nextPreviousNos, renumberRule } from './money'
+
+describe('changing a requisition number', () => {
+  it('admin any time; preparer until approved; others never', () => {
+    expect(renumberRule('approved', false, true).ok).toBe(true)
+    expect(renumberRule('submitted', true, false).ok).toBe(true)
+    expect(renumberRule('approved', true, false).ok).toBe(false)
+    expect(renumberRule('draft', false, false).ok).toBe(false)
+  })
+  it('keeps every earlier number once, and never the current one', () => {
+    expect(nextPreviousNos([], 12, 15)).toEqual([12])
+    expect(nextPreviousNos([12], 15, 20)).toEqual([12, 15])
+    expect(nextPreviousNos([12, 15], 20, 12)).toEqual([15, 20])
+  })
+})

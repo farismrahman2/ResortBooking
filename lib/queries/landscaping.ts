@@ -325,6 +325,8 @@ export interface LsRequisitionRow {
   billed: number; paid: number; overBudget: boolean; billCount: number
   /** Entered by the admin from an old paper slip. */
   from_paper: boolean
+  /** Numbers it had before (searchable). */
+  previous_req_nos: number[]
   /** Name written as approver, and whether the approver approved their own. */
   approved_by_name: string | null
   self_approved: boolean
@@ -332,7 +334,7 @@ export interface LsRequisitionRow {
 
 export async function listRequisitions(opts: { status?: string; projectId?: string; projectIds?: string[] } = {}): Promise<LsRequisitionRow[]> {
   let q = db().from('ls_requisitions')
-    .select('id, req_no, req_date, department, description, status, total, project_id, requested_by_name, prepared_by, from_paper, paper_approved_by, approved_by, self_approved, project:ls_projects(code, parent_id), ls_bills(amount, ls_bill_payments(amount))')
+    .select('id, req_no, req_date, department, description, status, total, project_id, requested_by_name, prepared_by, from_paper, previous_req_nos, paper_approved_by, approved_by, self_approved, project:ls_projects(code, parent_id), ls_bills(amount, ls_bill_payments(amount))')
     .order('req_no', { ascending: false }).limit(500)
   if (opts.status) q = q.eq('status', opts.status)
   if (opts.projectId) q = q.eq('project_id', opts.projectId)
@@ -349,7 +351,7 @@ export async function listRequisitions(opts: { status?: string; projectId?: stri
       id: r.id, req_no: r.req_no, req_date: r.req_date, department: r.department, description: r.description,
       status: r.status, total: n(r.total), project_id: r.project_id, project_code: codeLabel(r.project, parentOf(r.project)),
       requested_by_name: r.requested_by_name, prepared_by: r.prepared_by,
-      billed: s.billed, paid: s.paid, overBudget: s.overBudget, billCount: bills.length, from_paper: !!r.from_paper,
+      billed: s.billed, paid: s.paid, overBudget: s.overBudget, billCount: bills.length, from_paper: !!r.from_paper, previous_req_nos: r.previous_req_nos ?? [],
       approved_by_name: r.paper_approved_by ?? (r.approved_by ? approverNames.get(r.approved_by) ?? null : null), self_approved: !!r.self_approved,
     }
   })
@@ -378,16 +380,21 @@ function toBill(b: any): LsBillRow {
 const BILL_SELECT = '*, supplier:ls_suppliers(name), req:ls_requisitions(req_no, project:ls_projects(code)), ls_bill_payments(*)'
 
 export async function getRequisition(id: string) {
-  const [{ data: req }, { data: items }, { data: bills }] = await Promise.all([
+  const [{ data: req }, { data: items }, { data: bills }, { data: numChanges }] = await Promise.all([
     db().from('ls_requisitions').select('*, project:ls_projects(id, code, title, site, parent_id)').eq('id', id).maybeSingle(),
     db().from('ls_requisition_items').select('*').eq('requisition_id', id).order('line_no'),
     db().from('ls_bills').select(BILL_SELECT).eq('requisition_id', id).order('bill_date'),
+    db().from('ls_requisition_number_changes').select('id, old_no, new_no, reason, changed_by, changed_at').eq('requisition_id', id).order('changed_at', { ascending: false }),
   ])
   if (!req) return null
   if (req.project) req.project.parent = (await parentLookup())(req.project)
   const billRows = ((bills ?? []) as unknown[]).map(toBill)
-  const names = await namesFor([req.prepared_by, req.checked_by, req.approved_by, req.rejected_by])
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const changes = (numChanges ?? []) as any[]
+  const names = await namesFor([req.prepared_by, req.checked_by, req.approved_by, req.rejected_by, ...changes.map((c) => c.changed_by)])
   return {
+    /** Every change of number, newest first. */
+    numberHistory: changes.map((c) => ({ id: c.id as string, old_no: c.old_no as number, new_no: c.new_no as number, reason: c.reason as string | null, changed_at: c.changed_at as string, changed_by_name: names.get(c.changed_by) ?? null })),
     req: { ...req, total: n(req.total) },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     items: ((items ?? []) as any[]).map((i) => ({ ...i, qty: n(i.qty), unit_price: n(i.unit_price), amount: n(i.amount) })),

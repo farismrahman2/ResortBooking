@@ -25,7 +25,7 @@ export default async function RequisitionPage({ params }: { params: { id: string
   await requirePermission('landscaping', 'read')
   const [me, data, suppliers] = await Promise.all([getLsMe(), getRequisition(params.id), listSuppliers()])
   if (!data || !me) notFound()
-  const { req, items, bills, spend, names } = data
+  const { req, items, bills, spend, names, numberHistory } = data
   const payments = req.status === 'approved' ? await listPaymentRecords({ reqNo: req.req_no }) : []
   const mine = req.prepared_by === me.user_id
   const canBill = req.status === 'approved' && (me.can_prepare || me.can_pay || me.is_admin)
@@ -87,6 +87,20 @@ export default async function RequisitionPage({ params }: { params: { id: string
           <StatTile label="Paid" value={formatBDT(spend.paid)} tone={spend.paid > 0 ? 'good' : 'neutral'} />
           <StatTile label="Due" value={formatBDT(spend.unpaid)} tone={spend.unpaid > 0.5 ? 'owed' : 'neutral'} />
         </div>
+
+        {numberHistory.length > 0 && (
+          <LsSection title="Number history" meta={`was ${numberHistory.map((h) => formatReqNo(h.old_no)).join(', ')}`}>
+            <ul className="divide-y divide-gray-100">
+              {numberHistory.map((h) => (
+                <li key={h.id} className="px-4 py-2.5 text-sm">
+                  <span className="font-mono font-semibold">{formatReqNo(h.old_no)} → {formatReqNo(h.new_no)}</span>
+                  <span className="text-gray-600"> · {h.reason ?? 'no reason given'}</span>
+                  <span className="block text-xs text-gray-500">{h.changed_by_name ?? 'someone'} · {new Date(h.changed_at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                </li>
+              ))}
+            </ul>
+          </LsSection>
+        )}
 
         <LsSection title="Slip details">
           <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 px-4 py-3 text-sm sm:grid-cols-2">

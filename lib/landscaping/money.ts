@@ -229,3 +229,21 @@ export function deleteRule(status: string, hasBills: boolean, isPreparer: boolea
   if (status === 'approved') return { ok: false, why: 'It is approved — ask the admin to delete it' }
   return { ok: true }
 }
+
+/**
+ * Who may change a requisition's number: the admin at any time; the person
+ * who prepared it until it is approved. A reason is always required, and the
+ * old number is kept in its history.
+ */
+export function renumberRule(status: string, isPreparer: boolean, isAdmin: boolean): { ok: true } | { ok: false; why: string } {
+  if (isAdmin) return { ok: true }
+  if (!isPreparer) return { ok: false, why: 'Only the person who prepared it, or the admin, can change its number' }
+  if (status === 'approved') return { ok: false, why: 'It is approved — ask the admin to change the number' }
+  if (status === 'cancelled') return { ok: false, why: 'It is cancelled' }
+  return { ok: true }
+}
+
+/** Earlier numbers after a change: old number added, the new one removed, no repeats. */
+export function nextPreviousNos(previous: number[], oldNo: number, newNo: number): number[] {
+  return [...new Set([...previous, oldNo])].filter((n) => n !== newNo)
+}

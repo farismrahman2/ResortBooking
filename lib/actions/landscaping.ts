@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { requirePermission } from '@/lib/auth/permissions'
 import { flagAlert } from '@/lib/auth/alerts'
 import { getLsMe, getRequisition, nextRequisitionNo, type LsMe } from '@/lib/queries/landscaping'
-import { canActOnRequisition, canSelfApprove, deleteRule, editRule, formatReqNo, lineAmount, requisitionSpend, requisitionTotal } from '@/lib/landscaping/money'
+import { canActOnRequisition, canSelfApprove, deleteRule, editRule, nextPreviousNos, renumberRule, formatReqNo, lineAmount, requisitionSpend, requisitionTotal } from '@/lib/landscaping/money'
 import { formatBDT } from '@/lib/formatters/currency'
 import type { ActionResult, ActionData } from './types'
 
@@ -182,6 +182,46 @@ export async function selfApproveRequisition(id: string, approvedByName: string 
     payload: { approved_by_name: name, total: Number(req.total) }, created_by: me.user_id,
   })
   refresh('/landscaping/requisitions', `/landscaping/requisitions/${id}`, '/landscaping')
+  return { success: true }
+}
+
+/**
+ * Change a requisition's number (e.g. to match the paper slip). The old
+ * number is kept: in the requisition's number history (who, when, why) and in
+ * previous_req_nos so searches by the old number still find it. Logged.
+ */
+export async function changeRequisitionNumber(id: string, newNo: number, reason: string): Promise<ActionResult> {
+  const me = await gate(); if (typeof me === 'string') return fail(me)
+  const n = Math.floor(Number(newNo))
+  if (!(n > 0)) return fail('Enter the new requisition number')
+  if (!reason?.trim()) return fail('Say why the number is changing')
+  const { data: req } = await db().from('ls_requisitions').select('id, req_no, status, prepared_by, previous_req_nos').eq('id', id).maybeSingle()
+  if (!req) return fail('Requisition not found')
+  const ok = renumberRule(req.status, req.prepared_by === me.user_id, me.is_admin)
+  if (!ok.ok) return fail(ok.why)
+  if (n === req.req_no) return fail('That is already its number')
+  await freeCancelledNumber(n, me.user_id)
+  const { data: taken } = await db().from('ls_requisitions').select('id, status').eq('req_no', n).maybeSingle()
+  if (taken) return fail(`Requisition no. ${formatReqNo(n)} is already used${taken.status ? ` (${taken.status})` : ''}`)
+
+  const { error } = await db().from('ls_requisitions').update({
+    req_no: n, previous_req_nos: nextPreviousNos(req.previous_req_nos ?? [], req.req_no, n), updated_at: new Date().toISOString(),
+  }).eq('id', id).eq('req_no', req.req_no)
+  if (error) return fail(/duplicate|unique/i.test(error.message) ? `Requisition no. ${formatReqNo(n)} is already used` : error.message)
+  const { error: hErr } = await db().from('ls_requisition_number_changes').insert({
+    requisition_id: id, old_no: req.req_no, new_no: n, reason: reason.trim(), changed_by: me.user_id,
+  })
+  if (hErr) {
+    // Without its history the change must not stand.
+    await db().from('ls_requisitions').update({ req_no: req.req_no, previous_req_nos: req.previous_req_nos ?? [] }).eq('id', id)
+    return fail(`Number not changed — ${hErr.message}`)
+  }
+  await flagAlert({
+    event_type: 'landscaping_money_changed', entity_type: 'ls_requisition', entity_id: id,
+    summary: `Landscaping Req ${formatReqNo(req.req_no)} renumbered to ${formatReqNo(n)} — ${reason.trim()}`,
+    payload: { old_no: req.req_no, new_no: n, reason: reason.trim() }, created_by: me.user_id,
+  })
+  refresh('/landscaping/requisitions', `/landscaping/requisitions/${id}`, '/landscaping/payments', '/landscaping/bills')
   return { success: true }
 }
 
