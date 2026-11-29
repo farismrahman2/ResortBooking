@@ -41,6 +41,7 @@ export const REPORTS: ReportMeta[] = [
   { id: 'payment-transactions',     title: 'Payment transactions',     description: 'Every payment line by line — guest, document, method, destination account, slip reference', href: '/reports/income/transactions', section: 'income', icon: ListChecks, phase: 1 },
   { id: 'cash-checkout',            title: 'Cash checkout',            description: 'Cash taken at checkout for the month — booking number and amount only, nothing else', href: '/reports/income/cash-checkout', section: 'income', icon: Banknote, phase: 1 },
   { id: 'advance-payments',         title: 'Advance payments',         description: 'Advances received day by day with the method split — reconcile against the bKash and bank statements', href: '/reports/income/advance-payments', section: 'income', icon: Coins, phase: 1 },
+  { id: 'cash-advances',            title: 'Cash advances',            description: 'Who received each cash advance, cash still with staff, and confirming the handover to the office', href: '/reports/cash-advances', section: 'income', icon: Coins, phase: 1 },
   { id: 'dues',                     title: 'Outstanding dues',         description: 'Who still owes after checkout, aged in buckets — chase anything over 5 days', href: '/reports/dues', section: 'income', icon: AlertTriangle, phase: 1 },
 
   // Expenses & P&L

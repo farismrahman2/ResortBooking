@@ -26,5 +26,11 @@ export interface AdvancePaymentRow {
   notes:      string | null
   /** Which account/wallet received it — null on rows older than the accounts. */
   account_id?: string | null
+  /** The employee who physically received it (cash). */
+  received_by_employee_id?: string | null
+  received_by_name?: string | null
+  /** When cash reached the office, and a note. Null = still with the employee. */
+  handed_over_at?: string | null
+  handover_note?: string | null
   created_at: string
 }

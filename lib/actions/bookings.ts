@@ -395,6 +395,25 @@ async function syncAdvanceTotal(db: any, bookingId: string): Promise<number> {
  * Log another advance instalment — the second bKash, the bank transfer that
  * followed it — with the date and time it actually arrived.
  */
+/**
+ * Who physically took a cash advance. Cash must name an employee (or a typed
+ * name when the person is not on the staff list); other tenders may leave it
+ * blank. The name is stored as it stood that day.
+ */
+async function resolveReceiver(method: string, employeeId?: string | null, typedName?: string | null):
+  Promise<{ ok: true; received_by_employee_id: string | null; received_by_name: string | null } | { ok: false; error: string }> {
+  let name = typedName?.trim() || null
+  let id: string | null = null
+  if (employeeId) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (createServiceClient() as any).from('employees').select('id, full_name').eq('id', employeeId).maybeSingle()
+    if (!data) return { ok: false, error: 'That employee was not found — pick again' }
+    id = data.id; name = data.full_name
+  }
+  if (method === 'cash' && !name) return { ok: false, error: 'Who received the cash? Pick the employee.' }
+  return { ok: true, received_by_employee_id: id, received_by_name: name }
+}
+
 export async function addAdvancePayment(
   bookingId: string,
   input: {
@@ -406,6 +425,9 @@ export async function addAdvancePayment(
     notes?:    string | null
     /** Which account/wallet received it — drives statement reconciliation. */
     account_id?: string | null
+    /** The employee who physically received it (required for cash). */
+    received_by_employee_id?: string | null
+    received_by_name?: string | null
   },
 ): Promise<ActionData<{ advance_paid: number }>> {
   const w = await editorDb({ bookingId })
@@ -448,9 +470,14 @@ export async function addAdvancePayment(
       }
     }
 
+    const receiver = await resolveReceiver(input.method, input.received_by_employee_id, input.received_by_name)
+    if (!receiver.ok) return { success: false, error: receiver.error }
+
     const ctx = await getCurrentUserContext()
     const { error } = await db.from('booking_advance_payments').insert({
       booking_id: bookingId,
+      received_by_employee_id: receiver.received_by_employee_id,
+      received_by_name:        receiver.received_by_name,
       amount,
       method:     input.method,
       paid_at:    paidAt,
@@ -470,7 +497,7 @@ export async function addAdvancePayment(
 
     await db.from('history_log').insert({
       entity_type: 'booking', entity_id: bookingId, event: 'edited', actor: 'system',
-      payload: { action: 'advance_payment_added', amount, method: input.method, paid_at: paidAt, advance_paid: total },
+      payload: { action: 'advance_payment_added', amount, method: input.method, paid_at: paidAt, advance_paid: total, received_by: receiver.received_by_name },
     })
 
     revalidatePath(`/bookings/${bookingId}`)
@@ -494,6 +521,8 @@ export async function updateAdvancePayment(
     paid_at?:   string | null
     reference?: string | null
     account_id?: string | null
+    received_by_employee_id?: string | null
+    received_by_name?: string | null
   },
 ): Promise<ActionData<{ advance_paid: number }>> {
   const w = await editorDb({ paymentId })
@@ -511,7 +540,7 @@ export async function updateAdvancePayment(
     const db = supabase as any
 
     const { data: row } = await db.from('booking_advance_payments')
-      .select('id, booking_id, amount, method, paid_at, reference, account_id, booking:bookings(booking_number, customer_name)')
+      .select('id, booking_id, amount, method, paid_at, reference, account_id, received_by_employee_id, received_by_name, booking:bookings(booking_number, customer_name)')
       .eq('id', paymentId).maybeSingle()
     if (!row) return { success: false, error: 'Payment not found' }
     const bk = Array.isArray(row.booking) ? row.booking[0] : row.booking
@@ -530,12 +559,20 @@ export async function updateAdvancePayment(
       if (options.length > 0) return { success: false, error: missingAccountError(input.method) }
     }
 
+    // Keep the receiver unless a new one is given; cash still needs one.
+    const receiver = await resolveReceiver(input.method,
+      input.received_by_employee_id !== undefined ? input.received_by_employee_id : row.received_by_employee_id,
+      input.received_by_name !== undefined ? input.received_by_name : row.received_by_name)
+    if (!receiver.ok) return { success: false, error: receiver.error }
+
     const { error } = await db.from('booking_advance_payments').update({
       amount,
       method:     input.method,
       paid_at:    paidAt,
       reference:  input.reference?.trim() || null,
       account_id: accountId,
+      received_by_employee_id: receiver.received_by_employee_id,
+      received_by_name:        receiver.received_by_name,
     }).eq('id', paymentId)
     if (error) return { success: false, error: error.message }
 
@@ -544,8 +581,8 @@ export async function updateAdvancePayment(
       entity_type: 'booking', entity_id: row.booking_id, event: 'edited', actor: 'system',
       payload: {
         action: 'advance_payment_corrected',
-        before: { amount: Number(row.amount), method: row.method, paid_at: row.paid_at, reference: row.reference, account_id: row.account_id },
-        after:  { amount, method: input.method, paid_at: paidAt, reference: input.reference?.trim() || null, account_id: accountId },
+        before: { amount: Number(row.amount), method: row.method, paid_at: row.paid_at, reference: row.reference, account_id: row.account_id, received_by: row.received_by_name },
+        after:  { amount, method: input.method, paid_at: paidAt, reference: input.reference?.trim() || null, account_id: accountId, received_by: receiver.received_by_name },
         advance_paid: total,
       },
     })

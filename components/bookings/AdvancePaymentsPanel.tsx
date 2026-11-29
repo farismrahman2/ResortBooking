@@ -45,7 +45,7 @@ function fmtWhen(iso: string): string {
  * and the money-received report can bucket each part on its own day.
  */
 export function AdvancePaymentsPanel({
-  bookingId, payments, advanceRequired, disabled, cancelled, accounts = [],
+  bookingId, payments, advanceRequired, disabled, cancelled, accounts = [], receivers = [],
 }: {
   bookingId:       string
   payments:        AdvancePaymentRow[]
@@ -59,6 +59,8 @@ export function AdvancePaymentsPanel({
     id: string; display_name: string; method: string; bank_name: string | null
     is_advance_default?: boolean
   }>
+  /** Staff who can take cash (active employees). */
+  receivers?:      Array<{ id: string; name: string; designation: string | null }>
 }) {
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -73,6 +75,12 @@ export function AdvancePaymentsPanel({
   const [reference, setReference] = useState('')
   const matching = accounts.filter((a) => a.method === method)
   const [accountId, setAccountId] = useState<string>('')
+  // Who physically took the cash: an employee from the list, or a typed name.
+  const OTHER = '__other'
+  const lastReceiver = () => { try { const v = window.localStorage.getItem('adv.receiver') ?? ''; return receivers.some((r) => r.id === v) ? v : '' } catch { return '' } }
+  const [receiverId, setReceiverId] = useState<string>('')
+  const [receiverName, setReceiverName] = useState('')
+  const isCash = method === 'cash'
 
   // Advances land in a fixed place per tender — a bank transfer is always EBL —
   // so where a default is flagged the destination is shown, not asked for.
@@ -87,6 +95,7 @@ export function AdvancePaymentsPanel({
   const due   = Math.max(0, advanceRequired - total)
 
   function reset() {
+    setReceiverId(''); setReceiverName('')
     setAmount(0); setReference(''); setAccountId(''); setPaidAt(nowDhakaLocal())
     setEditing(null); setOpen(false); setError(null)
   }
@@ -100,6 +109,8 @@ export function AdvancePaymentsPanel({
     setPaidAt(dhakaLocal(new Date(p.paid_at)))
     setReference(p.reference ?? '')
     setAccountId(p.account_id ?? '')
+    setReceiverId(p.received_by_employee_id ?? (p.received_by_name ? OTHER : ''))
+    setReceiverName(p.received_by_employee_id ? '' : p.received_by_name ?? '')
     setError(null)
     setOpen(true)
   }
@@ -107,16 +118,21 @@ export function AdvancePaymentsPanel({
   function submit() {
     if (amount <= 0) { setError('Enter the amount received'); return }
     if (blocked) { setError(missingAccountError(method)); return }
+    if (isCash && !receiverId) { setError('Who received the cash? Pick the employee.'); return }
+    if (isCash && receiverId === OTHER && !receiverName.trim()) { setError('Type the name of the person who received the cash'); return }
     setError(null)
     start(async () => {
       const payload = {
         amount, method, paid_at: paidAt, reference: reference || null,
         account_id: effectiveAccountId || null,
+        received_by_employee_id: isCash && receiverId && receiverId !== OTHER ? receiverId : null,
+        received_by_name: isCash && receiverId === OTHER ? receiverName.trim() : null,
       }
       const r = await safeCall(() => editing
         ? updateAdvancePayment(editing.id, payload)
         : addAdvancePayment(bookingId, payload))
       if (!r.success) { setError(r.error); return }
+      if (isCash && receiverId && receiverId !== OTHER) { try { window.localStorage.setItem('adv.receiver', receiverId) } catch { /* private mode */ } }
       toast.success(editing
         ? `Instalment corrected — ${formatBDT(amount)} ${ADVANCE_METHOD_LABEL[method]}`
         : `${formatBDT(amount)} logged — ${ADVANCE_METHOD_LABEL[method]}`)
@@ -163,6 +179,15 @@ export function AdvancePaymentsPanel({
                   {fmtWhen(p.paid_at)}
                   {p.reference ? ` · ref ${p.reference}` : ''}
                 </span>
+                {p.method === 'cash' && (
+                  <span className="block text-[11px]">
+                    <span className="text-gray-600">Received by <b className="text-gray-800">{p.received_by_name ?? 'not recorded'}</b></span>
+                    {' · '}
+                    {p.handed_over_at
+                      ? <span className="text-emerald-700">handed over {fmtWhen(p.handed_over_at)}</span>
+                      : <span className="font-medium text-amber-700">cash still with {p.received_by_name ? p.received_by_name.split(' ')[0] : 'staff'}</span>}
+                  </span>
+                )}
               </span>
               {!disabled && (
                 <>
@@ -219,7 +244,11 @@ export function AdvancePaymentsPanel({
               <label className="field-label">Received via</label>
               <select
                 value={method}
-                onChange={(e) => setMethod(e.target.value as AdvanceMethod)}
+                onChange={(e) => {
+                  const m = e.target.value as AdvanceMethod
+                  setMethod(m)
+                  if (m === 'cash' && !receiverId && !editing) setReceiverId(lastReceiver())
+                }}
                 className="min-h-[42px] w-full rounded-lg border border-gray-300 bg-white px-2 text-sm"
               >
                 {ADVANCE_METHODS.map((m) => (
@@ -244,6 +273,24 @@ export function AdvancePaymentsPanel({
               placeholder="bKash trx / slip no."
             />
           </div>
+          {isCash && (
+            <div className="space-y-2">
+              <label className="field-label">Received by <span className="text-red-600">*</span></label>
+              <select
+                value={receiverId}
+                onChange={(e) => setReceiverId(e.target.value)}
+                className={`min-h-[42px] w-full rounded-lg border bg-white px-2 text-sm ${isCash && !receiverId && error ? 'border-red-400 ring-1 ring-red-200' : 'border-gray-300'}`}
+              >
+                <option value="">— Who took the cash? —</option>
+                {receivers.map((r) => <option key={r.id} value={r.id}>{r.name}{r.designation ? ` (${r.designation})` : ''}</option>)}
+                <option value={OTHER}>Someone else (type the name)…</option>
+              </select>
+              {receiverId === OTHER && (
+                <Input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="Name of the person who received the cash" />
+              )}
+              <p className="text-[11px] text-gray-500">The cash stays listed as “with” this person until accounts confirm the handover (Reports → Cash advances).</p>
+            </div>
+          )}
           {accounts.length > 0 && (fixed ? (
             <p className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-600">
               Lands in <strong className="text-gray-900">{fixed.display_name}</strong>

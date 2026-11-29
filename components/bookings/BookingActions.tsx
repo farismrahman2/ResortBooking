@@ -55,6 +55,8 @@ interface BookingActionsProps {
   advancePayments?:   AdvancePaymentRow[]
   /** Destination accounts for the instalment form. */
   paymentAccounts?:   Array<{ id: string; display_name: string; method: string; bank_name: string | null }>
+  /** Staff who can receive a cash advance. */
+  cashReceivers?:     Array<{ id: string; name: string; designation: string | null }>
   /** Corporate Sales on their own booking: guest details, headcount, rooms and
    *  dates only. Prices, discounts, extras, free rooms, payments, swaps and
    *  cancelling are not offered (the server enforces the same). */
@@ -63,7 +65,7 @@ interface BookingActionsProps {
 
 export function BookingActions({
   booking, holidayDates, inventory, bookedRoomNumbers, advancePayments = [],
-  paymentAccounts = [], eveningOnlyRoomNumbers = [], handoverTime = '18:00', createOnly = false,
+  paymentAccounts = [], cashReceivers = [], eveningOnlyRoomNumbers = [], handoverTime = '18:00', createOnly = false,
 }: BookingActionsProps) {
   const handoverLabel = to12Hour(handoverTime)
   const router  = useRouter()
@@ -485,6 +487,7 @@ export function BookingActions({
           advanceRequired={advanceRequired}
           cancelled={booking.status === 'cancelled'}
           accounts={paymentAccounts}
+          receivers={cashReceivers}
         />
       </div>}
 

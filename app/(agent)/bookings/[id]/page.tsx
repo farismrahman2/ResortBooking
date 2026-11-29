@@ -22,7 +22,7 @@ import { listSalesEmployees } from '@/lib/queries/employees'
 import { getSettings, getHolidayDateStrings, getRoomInventory } from '@/lib/queries/settings'
 import { WhatsAppLink } from '@/components/ui/WhatsAppLink'
 import { getRoomNumberBuckets } from '@/lib/queries/availability'
-import { listAdvancePayments } from '@/lib/queries/advance-payments'
+import { listAdvancePayments, listCashReceivers } from '@/lib/queries/advance-payments'
 import { listPaymentAccounts } from '@/lib/queries/payment-accounts'
 import { getCheckoutByBooking, getChargesByCheckout } from '@/lib/queries/checkout'
 import { hasPermission } from '@/lib/auth/permissions'
@@ -74,7 +74,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
   const [
     roomBuckets, advancePayments, paymentAccounts,
     [canSeeCheckout, canWriteCheckout, canEditBooking],
-    checkoutBundle, salesEmployees, roomAvailableAfterNoon,
+    checkoutBundle, salesEmployees, roomAvailableAfterNoon, cashReceivers,
   ] = await Promise.all([
     getRoomNumberBuckets(booking.visit_date, booking.check_out_date, params.id),
     listAdvancePayments(params.id).catch(() => []),
@@ -104,6 +104,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
         .in('room_type', booking.rooms.map((r) => r.room_type))
       return !!data && data.length > 0
     })(),
+    listCashReceivers().catch(() => []),
   ])
   const bookedRoomNumbers = roomBuckets.taken
 
@@ -390,7 +391,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
               <BookingActions booking={booking} holidayDates={holidayDates} inventory={inventory} bookedRoomNumbers={bookedRoomNumbers}
           eveningOnlyRoomNumbers={roomBuckets.eveningOnly}
           handoverTime={internalHandoverTime(settings)} advancePayments={advancePayments}
-          paymentAccounts={paymentAccounts} />
+          paymentAccounts={paymentAccounts} cashReceivers={cashReceivers} />
             </Card>
 
             {/* Earlier change requests (before Corporate Sales could edit money directly) stay visible. */}

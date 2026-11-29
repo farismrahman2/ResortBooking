@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { isMissingRelation } from '@/lib/supabase/errors'
 import type { AdvancePaymentRow } from '@/lib/bookings/advance-methods'
 
@@ -22,4 +22,16 @@ export async function listAdvancePayments(bookingId: string): Promise<AdvancePay
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ((data ?? []) as any[]).map((r) => ({ ...r, amount: Number(r.amount) })) as AdvancePaymentRow[]
+}
+
+/**
+ * Staff who can receive a cash advance: active employees, names only. Read
+ * with the server's access because most booking roles can't open HR records.
+ */
+export async function listCashReceivers(): Promise<Array<{ id: string; name: string; designation: string | null }>> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (createServiceClient({ fresh: true }) as any).from('employees')
+    .select('id, full_name, designation').in('employment_status', ['active', 'on_leave']).order('full_name')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((e) => ({ id: e.id, name: e.full_name, designation: e.designation ?? null }))
 }
