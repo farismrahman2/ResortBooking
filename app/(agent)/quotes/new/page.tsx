@@ -1,3 +1,4 @@
+import { listCashReceivers } from '@/lib/queries/advance-payments'
 import { Topbar } from '@/components/layout/Topbar'
 import { QuoteForm } from '@/components/quotes/QuoteForm'
 import { getActivePackagesWithPrices } from '@/lib/queries/packages'
@@ -13,7 +14,7 @@ export default async function NewQuotePage() {
   // All six reads are independent — one round of parallel fetches instead of
   // three. The last two stay best-effort: sales employees need HR migration
   // 001, corporate accounts need the CRM module.
-  const [packages, rooms, settings, holidays, salesEmployees, corporateAccounts] = await Promise.all([
+  const [packages, rooms, settings, holidays, salesEmployees, corporateAccounts, cashReceivers] = await Promise.all([
     getActivePackagesWithPrices(),
     getRoomInventory(),
     getSettings(),
@@ -22,6 +23,7 @@ export default async function NewQuotePage() {
     listAccounts({ ownerView: 'all' })
       .then((accs) => accs.map((a): CorporateAccountOption => ({ id: a.id, company_name: a.company_name, account_code: a.account_code })))
       .catch(() => [] as CorporateAccountOption[]),
+    listCashReceivers().catch(() => []),
   ])
 
   const holidayDates = holidays.map((h) => h.date)
@@ -37,6 +39,7 @@ export default async function NewQuotePage() {
           settings={settings}
           salesEmployees={salesEmployees}
           corporateAccounts={corporateAccounts}
+          cashReceivers={cashReceivers}
         />
       </div>
     </div>

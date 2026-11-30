@@ -266,6 +266,9 @@ export async function convertQuoteToBooking(
         method:     advMethod,
         paid_at:    new Date().toISOString(),
         notes:      `Advance taken on quote ${quote.quote_number}`,
+        // A cash advance keeps who took it, so the handover can be tracked.
+        received_by_employee_id: advMethod === 'cash' ? (quote.advance_received_by_employee_id ?? null) : null,
+        received_by_name:        advMethod === 'cash' ? (quote.advance_received_by_name ?? null) : null,
         // Bank transfer → EBL, bKash → the merchant wallet. Fixed per tender.
         account_id: await getAdvanceDefaultAccountId(advMethod).catch(() => null),
       })

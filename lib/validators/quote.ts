@@ -99,9 +99,12 @@ const BaseQuoteSchema = z.object({
   vat_pct:             z.number().min(0).max(100).default(0),
   advance_required:    z.number().int().min(0).default(0),
   advance_paid:        z.number().int().min(0).default(0),
-  /** How the advance arrived. This resort takes advances via bKash or bank
-   *  transfer only — feeds the money-received-by-method reconciliation. */
-  advance_method:      z.enum(['bkash', 'bank_transfer']).default('bkash'),
+  /** How the advance arrived (bKash, bank transfer or cash) — feeds the
+   *  money-received-by-method reconciliation. */
+  advance_method:      z.enum(['bkash', 'bank_transfer', 'cash']).default('bkash'),
+  /** Cash advance: the employee who physically received it (or a typed name). */
+  advance_received_by_employee_id: z.string().uuid().nullable().optional(),
+  advance_received_by_name:        z.string().trim().max(120).nullable().optional(),
 
   // Extra custom items
   extra_items: z.array(ExtraItemSchema).default([]),
@@ -142,6 +145,11 @@ export const CreateQuoteSchema = BaseQuoteSchema
     }
     return data
   })
+  .refine(
+    (data) => !(data.advance_method === 'cash' && data.advance_paid > 0)
+      || !!data.advance_received_by_employee_id || !!data.advance_received_by_name?.trim(),
+    { message: 'Who received the cash advance? Pick the employee.', path: ['advance_received_by_employee_id'] },
+  )
   .refine(
     (data) => data.package_type === 'group' || data.adults >= 1,
     { message: 'At least 1 adult required', path: ['adults'] },

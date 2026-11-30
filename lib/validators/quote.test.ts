@@ -42,3 +42,19 @@ describe('rooms on one quote', () => {
       .toMatch(/Room 301 is already on this quote/)
   })
 })
+
+describe('cash advance taken with the booking', () => {
+  const ok = { ...base, rooms: [deluxe(['101'])] }
+  const CASH = /Who received the cash advance/
+  it('needs the person who received the cash', () => {
+    expect(messages({ ...ok, advance_paid: 5000, advance_method: 'cash' }).join('\n')).toMatch(CASH)
+  })
+  it('accepts an employee or a typed name', () => {
+    expect(messages({ ...ok, advance_paid: 5000, advance_method: 'cash', advance_received_by_employee_id: '22222222-2222-4222-8222-222222222222' }).join('\n')).not.toMatch(CASH)
+    expect(messages({ ...ok, advance_paid: 5000, advance_method: 'cash', advance_received_by_name: 'Rahim' }).join('\n')).not.toMatch(CASH)
+  })
+  it('does not ask for bKash or a zero cash advance', () => {
+    expect(messages({ ...ok, advance_paid: 5000, advance_method: 'bkash' }).join('\n')).not.toMatch(CASH)
+    expect(messages({ ...ok, advance_paid: 0, advance_method: 'cash' }).join('\n')).not.toMatch(CASH)
+  })
+})

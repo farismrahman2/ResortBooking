@@ -44,6 +44,21 @@ async function guardQuote(id: string, opts: { forbidCreateOnly?: boolean } = {})
  * `allowDuplicate=true`. Front-end shows a confirmation modal and
  * re-submits with the override.
  */
+/**
+ * Who received a cash advance taken with the quote: the employee's name is
+ * stored as it stood that day (or the typed name); blank for bKash / bank.
+ */
+async function quoteCashReceiver(v: { advance_method?: string | null; advance_paid?: number; advance_received_by_employee_id?: string | null; advance_received_by_name?: string | null }) {
+  if (v.advance_method !== 'cash' || !(Number(v.advance_paid) > 0)) return { advance_received_by_employee_id: null, advance_received_by_name: null }
+  if (v.advance_received_by_employee_id) {
+    const { createServiceClient } = await import('@/lib/supabase/server')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (createServiceClient() as any).from('employees').select('id, full_name').eq('id', v.advance_received_by_employee_id).maybeSingle()
+    if (data) return { advance_received_by_employee_id: data.id as string, advance_received_by_name: data.full_name as string }
+  }
+  return { advance_received_by_employee_id: null, advance_received_by_name: v.advance_received_by_name?.trim() || null }
+}
+
 export async function createQuote(
   input: CreateQuoteInput,
   allowDuplicate: boolean = false,
@@ -186,6 +201,7 @@ export async function createQuote(
         advance_required:    calcResult.advance_required,
         advance_paid:        calcResult.advance_paid,
         advance_method:      validated.advance_method ?? 'bkash',
+        ...(await quoteCashReceiver(validated)),
         status:              'draft',
         sales_employee_id:   validated.sales_employee_id ?? null,
         is_corporate:         validated.is_corporate ?? false,
@@ -381,6 +397,7 @@ export async function updateQuote(
         advance_required:    calcResult.advance_required,
         advance_paid:        calcResult.advance_paid,
         advance_method:      validated.advance_method ?? 'bkash',
+        ...(await quoteCashReceiver(validated)),
         sales_employee_id:   validated.sales_employee_id ?? null,
         is_corporate:         validated.is_corporate ?? false,
         company_name:         validated.is_corporate ? (validated.company_name?.trim() ?? null) : null,

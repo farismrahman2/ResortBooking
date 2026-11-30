@@ -1,3 +1,4 @@
+import { listCashReceivers } from '@/lib/queries/advance-payments'
 import { notFound, redirect } from 'next/navigation'
 import { requireRecordAccess } from '@/lib/auth/permissions'
 import { Topbar } from '@/components/layout/Topbar'
@@ -109,7 +110,9 @@ export default async function EditQuotePage({ params }: PageProps) {
     vat_pct:            quote.vat_pct ?? 0,
     advance_required:   quote.advance_required,
     advance_paid:       quote.advance_paid,
-    advance_method:     ((quote as { advance_method?: 'bkash' | 'bank_transfer' }).advance_method ?? 'bkash'),
+    advance_method:     ((quote as { advance_method?: 'bkash' | 'bank_transfer' | 'cash' }).advance_method ?? 'bkash'),
+    advance_received_by_employee_id: (quote as any).advance_received_by_employee_id ?? null,
+    advance_received_by_name:        (quote as any).advance_received_by_name ?? null,
     sales_employee_id:  (quote as any).sales_employee_id ?? null,
     is_corporate:         (quote as any).is_corporate ?? false,
     company_name:         (quote as any).company_name ?? null,
@@ -126,6 +129,7 @@ export default async function EditQuotePage({ params }: PageProps) {
     const accs = await listAccounts({ ownerView: 'all' })
     corporateAccounts = accs.map((a) => ({ id: a.id, company_name: a.company_name, account_code: a.account_code }))
   } catch { corporateAccounts = [] }
+  const cashReceivers = await listCashReceivers().catch(() => [])
 
   return (
     <div className="flex h-full flex-col">
@@ -141,6 +145,7 @@ export default async function EditQuotePage({ params }: PageProps) {
           settings={settings}
           salesEmployees={salesEmployees}
           corporateAccounts={corporateAccounts}
+          cashReceivers={cashReceivers}
           quoteId={params.id}
           initialValues={initialValues}
           initialExtraItems={initialExtraItems}

@@ -1,5 +1,6 @@
 'use client'
 
+import { CashReceiverField } from './CashReceiverField'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm, useWatch, Controller, type Control } from 'react-hook-form'
@@ -49,6 +50,8 @@ interface QuoteFormProps {
   quoteId?: string
   initialValues?: Partial<CreateQuoteInput>
   initialExtraItems?: ExtraItem[]
+  /** Staff who can receive a cash advance. */
+  cashReceivers?: Array<{ id: string; name: string; designation: string | null }>
 }
 
 const DAY_LABELS = {
@@ -57,7 +60,7 @@ const DAY_LABELS = {
   weekday: { label: 'Weekday Rate', variant: 'default' as const },
 }
 
-export function QuoteForm({ packages, rooms, holidayDates, settings, salesEmployees, corporateAccounts, quoteId, initialValues, initialExtraItems }: QuoteFormProps) {
+export function QuoteForm({ packages, rooms, holidayDates, settings, salesEmployees, corporateAccounts, quoteId, initialValues, initialExtraItems, cashReceivers = [] }: QuoteFormProps) {
   const router = useRouter()
   const isEditMode = !!quoteId
   const [submitting,         setSubmitting]         = useState(false)
@@ -123,6 +126,8 @@ export function QuoteForm({ packages, rooms, holidayDates, settings, salesEmploy
       advance_required:    0,
       advance_paid:        0,
       advance_method:      'bkash',
+      advance_received_by_employee_id: null,
+      advance_received_by_name:        null,
       day_package_id:      null,
       days:                [],
       extra_items:         [],
@@ -1098,11 +1103,14 @@ export function QuoteForm({ packages, rooms, holidayDates, settings, salesEmploy
                   >
                     <option value="bkash">bKash</option>
                     <option value="bank_transfer">Bank transfer</option>
+                    <option value="cash">Cash</option>
                   </select>
                 </div>
               )}
             />
           </div>
+          <CashReceiverField control={control} setValue={setValue} receivers={cashReceivers}
+            error={(errors as { advance_received_by_employee_id?: { message?: string } }).advance_received_by_employee_id?.message} />
         </FormSection>
 
         {/* Error message */}
