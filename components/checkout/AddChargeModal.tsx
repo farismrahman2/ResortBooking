@@ -207,6 +207,7 @@ export function AddChargeModal({ open, onClose, bookingId, snapshot, nights, ext
     setError(null)
     if (tab === 'catalog') {
       if (!chosen) { setError('Pick an item from the list'); return }
+      if (!(catalogPrice > 0)) { setError(`Type the price for ${chosen.name}`); return }
       startTransition(async () => {
         const r = await safeCall(() => addCharge({
           booking_id:     bookingId,
@@ -349,6 +350,9 @@ export function AddChargeModal({ open, onClose, bookingId, snapshot, nights, ext
             {chosen && (
               <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-2">
                 <p className="text-sm font-semibold text-gray-900">{chosen.name}</p>
+                {Number(chosen.default_price) === 0 && (
+                  <p className="text-xs text-amber-700">No set price — type today&apos;s price below.</p>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <NumberInput label="Quantity" value={catalogQty} onChange={setCatalogQty} />
                   <NumberInput label="Unit price" prefix="৳" value={catalogPrice} onChange={setCatalogPrice} />

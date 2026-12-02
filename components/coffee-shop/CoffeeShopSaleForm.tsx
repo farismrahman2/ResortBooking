@@ -195,6 +195,9 @@ export function CoffeeShopSaleForm({ categories, items, initial, saleId }: Props
     // Client-side guard: items, balance, comp validation
     if (lines.length === 0) { setError('Add at least one item.'); return }
     if (lines.some((l) => l.description.trim().length === 0)) { setError('Every item needs a description.'); return }
+    // Items with no set price (e.g. activities) need the price typed in.
+    const unpriced = lines.find((l) => !l.is_complimentary && !(Number(l.unit_price) > 0))
+    if (unpriced) { setError(`Type the price for ${unpriced.description || 'each item'}.`); return }
     if (lines.some((l) => l.is_complimentary && (!l.comp_reason || l.comp_reason.trim().length < 2))) {
       setError('Complimentary items require a reason.'); return
     }

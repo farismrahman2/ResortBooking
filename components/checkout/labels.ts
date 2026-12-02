@@ -30,4 +30,5 @@ export const CHARGE_CATEGORY_BADGE: Record<string, string> = {
   damage:   'bg-rose-50 text-rose-700 border-rose-200',
   service:  'bg-violet-50 text-violet-700 border-violet-200',
   misc:     'bg-gray-100 text-gray-700 border-gray-200',
+  activity: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 }
