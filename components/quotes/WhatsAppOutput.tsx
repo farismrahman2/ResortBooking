@@ -184,6 +184,7 @@ function roomTypeLabel(roomType: string): string {
     super_premium:   'Super Premium',
     tree_house:      'Tree House',
     villa_2br:      'Two-bedroom Villa',
+    pool_villa:    'Pool-Side Main Villa',
     super_premium_canopy: 'Super Premium Canopy',
     premium_deluxe_canopy: 'Premium Deluxe Canopy',
     deluxe_canopy: 'Deluxe Canopy',

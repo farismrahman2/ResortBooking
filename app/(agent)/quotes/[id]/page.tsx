@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { chargedNights, isWholeDay } from '@/lib/config/rooms'
+import { chargedNights, isWholeDay, compositeIncludes, ROOM_TYPE_LABEL } from '@/lib/config/rooms'
 import { Topbar } from '@/components/layout/Topbar'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -200,7 +200,12 @@ export default async function QuoteDetailPage({ params }: PageProps) {
                       >
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium text-gray-800 capitalize">
-                            {r.room_type.replace(/_/g, ' ')}
+                            {ROOM_TYPE_LABEL[r.room_type] ?? r.room_type.replace(/_/g, ' ')}
+                            {compositeIncludes(r.room_type) && (
+                              <span className="block text-xs font-normal normal-case text-gray-500">
+                                Includes {compositeIncludes(r.room_type, { numbers: true })}
+                              </span>
+                            )}
                           </span>
                           {isComp && (
                             <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">

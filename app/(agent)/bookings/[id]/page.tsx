@@ -4,7 +4,7 @@ import { isCreateOnlyRole } from '@/lib/auth/create-only'
 import { ChangeRequestPanel } from '@/components/bookings/ChangeRequestPanel'
 import { listBookingChangeRequests } from '@/lib/actions/change-requests'
 import { PdfLink } from '@/components/ui/PdfLink'
-import { chargedNights, isWholeDay } from '@/lib/config/rooms'
+import { chargedNights, isWholeDay, compositeBreakdown } from '@/lib/config/rooms'
 import Link from 'next/link'
 import { Printer } from 'lucide-react'
 import { Topbar } from '@/components/layout/Topbar'
@@ -48,6 +48,7 @@ const ROOM_LABELS: Record<RoomType, string> = {
   super_premium:  'Super Premium',
   tree_house:     'Tree House',
   villa_2br:     'Two-bedroom Villa',
+  pool_villa:    'Pool-Side Main Villa',
   super_premium_canopy: 'Super Premium Canopy',
   premium_deluxe_canopy: 'Premium Deluxe Canopy',
   deluxe_canopy: 'Deluxe Canopy',
@@ -299,6 +300,30 @@ export default async function BookingDetailPage({ params }: PageProps) {
                             })}
                           </div>
                         )}
+                        {(() => {
+                          // A villa sold as one unit: its rooms, each at this package's own rate.
+                          const bd = compositeBreakdown(r.room_type, snap.room_prices as Record<string, number> | undefined)
+                          if (!bd) return null
+                          return (
+                            <div className="mt-2 rounded-md border border-gray-200 bg-white text-xs">
+                              <p className="border-b border-gray-100 px-3 py-1.5 font-semibold uppercase tracking-wide text-gray-500">
+                                Includes {bd.rooms.length} rooms
+                              </p>
+                              <ul className="divide-y divide-gray-50">
+                                {bd.rooms.map((x) => (
+                                  <li key={x.room_number} className="flex items-center justify-between gap-3 px-3 py-1">
+                                    <span><span className="font-mono font-semibold text-forest-700">#{x.room_number}</span> <span className="text-gray-700">{ROOM_LABELS[x.room_type as RoomType] ?? x.room_type}</span></span>
+                                    <span className="font-mono text-gray-600">{x.price > 0 ? formatBDT(x.price) : '—'}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                              <p className="flex justify-between border-t border-gray-100 px-3 py-1.5 text-gray-600">
+                                <span>Rooms separately</span>
+                                <span className="font-mono font-semibold text-gray-800">{formatBDT(bd.sum)}</span>
+                              </p>
+                            </div>
+                          )
+                        })()}
                       </div>
                     )
                   })

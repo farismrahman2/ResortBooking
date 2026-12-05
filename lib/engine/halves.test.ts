@@ -159,3 +159,45 @@ describe('the two-bedroom villa (Deluxe 301 + 302 sold as one unit)', () => {
       .toBeNull()
   })
 })
+
+describe('the Pool-Side Main Villa (nine rooms of six types sold as one unit)', () => {
+  const POOL_ROOMS = ['101', '102', '108', '202', '203', '204', '205', '206', '207']
+  const INV_ALL = new Map([['super_premium', 1], ['premium', 1], ['premium_deluxe', 1], ['deluxe', 4], ['superior_deluxe', 2], ['eco_deluxe', 2]])
+  const INV_LIST = [...INV_ALL.entries()].map(([room_type, total_units]) => ({ room_type, total_units }))
+    .concat([{ room_type: 'pool_villa', total_units: 1 }, { room_type: 'villa_2br', total_units: 1 }])
+  const night = (rooms: StayLike['rooms']): StayLike => ({ package_type: 'night', visit_date: '2026-12-31', check_out_date: '2027-01-01', rooms })
+
+  it('a villa booking takes each of its rooms under that room\'s own type', () => {
+    const occ = occupancyOnDate(night([{ room_type: 'pool_villa', qty: 1, room_numbers: POOL_ROOMS }]), '2026-12-31')
+    const byType = Object.fromEntries(occ.map((r) => [r.room_type, r.room_numbers]))
+    expect(byType).toEqual({
+      super_premium: ['101'], premium: ['102'], premium_deluxe: ['108'],
+      deluxe: ['202', '205'], superior_deluxe: ['203', '206'], eco_deluxe: ['204', '207'],
+    })
+    const avail = Object.fromEntries(availabilityByHalves(INV_LIST, occ).map((h) => [h.room_type, h]))
+    expect(avail.pool_villa.available_both).toBe(0)
+    expect(avail.deluxe.available_both).toBe(2)        // 301 and 302 remain
+    expect(avail.villa_2br.available_both).toBe(1)     // the two-bedroom villa is separate
+    expect(avail.premium.available_both).toBe(0)
+  })
+
+  it('any one of its rooms taken makes the villa unavailable and names the room', () => {
+    const occ = occupancyOnDate(night([{ room_type: 'eco_deluxe', qty: 1, room_numbers: ['207'] }]), '2026-12-31')
+    const avail = Object.fromEntries(availabilityByHalves(INV_LIST, occ).map((h) => [h.room_type, h]))
+    expect(avail.pool_villa.available_both).toBe(0)
+    expect(findHalvesConflict(INV_ALL, occ, [{ room_type: 'pool_villa', qty: 1 }], 'night', true, '2026-12-31')).toMatch(/207/)
+  })
+
+  it('rooms outside it (301, cottages) leave it free', () => {
+    const occ = occupancyOnDate(night([{ room_type: 'deluxe', qty: 1, room_numbers: ['301'] }]), '2026-12-31')
+    const avail = Object.fromEntries(availabilityByHalves(INV_LIST, occ).map((h) => [h.room_type, h]))
+    expect(avail.pool_villa.available_both).toBe(1)
+    expect(findHalvesConflict(INV_ALL, occ, [{ room_type: 'pool_villa', qty: 1 }], 'night', true, '2026-12-31')).toBeNull()
+  })
+
+  it('a booked villa refuses a single room inside it', () => {
+    const occ = occupancyOnDate(night([{ room_type: 'pool_villa', qty: 1, room_numbers: [] }]), '2026-12-31')
+    expect(findHalvesConflict(INV_ALL, occ, [{ room_type: 'premium_deluxe', qty: 1, room_numbers: ['108'] }], 'night', true, '2026-12-31'))
+      .toMatch(/108/)
+  })
+})

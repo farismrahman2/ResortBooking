@@ -84,7 +84,7 @@ export function blockedRooms(b: RoomBlock, inventory: InventoryUnits): StayRoom[
   }
   const addType = (type: string) => {
     const comp = COMPOSITE_ROOMS[type as RoomType]
-    if (comp) return add(comp.component_type, comp.room_numbers)
+    if (comp) { for (const n of comp.room_numbers) { const t = ROOM_NUMBER_TO_TYPE[n]; if (t) add(t, [n]) } return }
     const nums = ROOM_NUMBERS[type as RoomType] ?? []
     if (nums.length) return add(type, nums)
     const units = inventory.find((i) => i.room_type === type)?.total_units ?? 0

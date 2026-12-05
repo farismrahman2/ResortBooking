@@ -33,6 +33,13 @@ describe('which rooms a block holds', () => {
     expect(blockedRooms(block({ room_types: ['villa_2br'] }), INV))
       .toEqual([{ room_type: 'deluxe', qty: 2, room_numbers: ['301', '302'] }])
   })
+  it('the Pool-Side Main Villa is blocked through its nine rooms, each under its own type', () => {
+    const rooms = blockedRooms(block({ room_types: ['pool_villa'] }), INV)
+    expect(Object.fromEntries(rooms.map((r) => [r.room_type, r.room_numbers]))).toEqual({
+      super_premium: ['101'], premium: ['102'], premium_deluxe: ['108'],
+      deluxe: ['202', '205'], superior_deluxe: ['203', '206'], eco_deluxe: ['204', '207'],
+    })
+  })
   it('the whole property covers numbered and unnumbered rooms, not the villa twice', () => {
     const rooms = blockedRooms(block({ all_rooms: true }), INV)
     expect(rooms.find((r) => r.room_type === 'tree_house')).toEqual({ room_type: 'tree_house', qty: 1, room_numbers: [] })

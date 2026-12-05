@@ -5,7 +5,7 @@
  * Uses the ━━━━━ separator style.
  */
 
-import { isWholeDay } from '@/lib/config/rooms'
+import { isWholeDay, compositeIncludes } from '@/lib/config/rooms'
 import { formatBDT } from './currency'
 import { formatDate, formatDateRange, formatTime12h } from './dates'
 
@@ -100,6 +100,12 @@ export function formatWhatsApp(p: WhatsAppParams): string {
     dateLine = formatDate(p.visitDate)
   }
 
+  // A villa sold as one unit: say which rooms come with it.
+  const includesLine = (roomType?: string) => {
+    const inc = roomType ? compositeIncludes(roomType) : null
+    return inc ? `\n   ↳ Includes: ${inc}` : ''
+  }
+
   // Split rooms into paid and complimentary
   const paidRooms = p.rooms.filter((r) => r.qty > 0 && r.unit_price > 0)
   const compRooms = p.rooms.filter((r) => r.qty > 0 && r.unit_price === 0)
@@ -109,13 +115,14 @@ export function formatWhatsApp(p: WhatsAppParams): string {
     .map((r) => {
       if (isWholeDay(r.room_type ?? '')) return `${r.display_name} × ${r.qty}: ${formatBDT(r.qty * r.unit_price)} (per day)`
       const base = `${r.display_name} × ${r.qty}: ${formatBDT(r.unit_price)}/room`
-      return r.nights ? `${base} × ${r.nights} nights = ${formatBDT(r.qty * r.unit_price * r.nights)}` : `${base} = ${formatBDT(r.qty * r.unit_price)}`
+      const line = r.nights ? `${base} × ${r.nights} nights = ${formatBDT(r.qty * r.unit_price * r.nights)}` : `${base} = ${formatBDT(r.qty * r.unit_price)}`
+      return line + includesLine(r.room_type)
     })
     .join('\n')
 
   // Complimentary room lines
   const compRoomLines = compRooms
-    .map((r) => `${r.display_name} × ${r.qty}: Complimentary`)
+    .map((r) => `${r.display_name} × ${r.qty}: Complimentary` + includesLine(r.room_type))
     .join('\n')
 
   // Which physical rooms, and when the guests get them. Only spelled out when

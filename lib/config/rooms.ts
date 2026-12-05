@@ -26,8 +26,10 @@ export const ROOM_NUMBERS: Partial<Record<RoomType, string[]>> = {
 }
 
 /**
- * A room type sold as one unit that is really several physical rooms of
- * another type — the two-bedroom villa is Deluxe 301 + 302 sold together.
+ * A room type sold as one unit that is really several physical rooms — the
+ * two-bedroom villa is Deluxe 301 + 302; the Pool-Side Main Villa is nine
+ * rooms of six different types. Each component room keeps its own type
+ * (ROOM_NUMBER_TO_TYPE); the composite's price is its own, per package.
  *
  * Booking the composite takes every component room; booking any component
  * on its own makes the composite unavailable. The engine expands a composite
@@ -35,17 +37,77 @@ export const ROOM_NUMBERS: Partial<Record<RoomType, string[]>> = {
  * the two ways of selling the same rooms can never double-book.
  */
 export interface CompositeRoom {
-  component_type:   RoomType
+  /** The physical rooms it takes; each keeps its own room type. */
   room_numbers:     string[]
   /** Guests included before extra-person charges apply (a plain room includes 2). */
   included_persons: number
 }
 
 export const COMPOSITE_ROOMS: Partial<Record<RoomType, CompositeRoom>> = {
-  villa_2br: { component_type: 'deluxe', room_numbers: ['301', '302'], included_persons: 4 },
+  villa_2br:  { room_numbers: ['301', '302'], included_persons: 4 },
+  pool_villa: { room_numbers: ['101', '102', '108', '202', '203', '204', '205', '206', '207'], included_persons: 18 },
+}
+
+/** A composite's rooms grouped by their own type, e.g. pool_villa →
+ *  { super_premium: ['101'], premium: ['102'], deluxe: ['202','205'], … }.
+ *  `nums` narrows to the numbers actually on a booking row. */
+export function compositeParts(roomType: string, nums?: string[]): Array<{ room_type: RoomType; room_numbers: string[] }> {
+  const comp = COMPOSITE_ROOMS[roomType as RoomType]
+  if (!comp) return []
+  const list = nums && nums.length ? nums : comp.room_numbers
+  const byType = new Map<RoomType, string[]>()
+  for (const n of list) {
+    const t = ROOM_NUMBER_TO_TYPE[n]
+    if (!t) continue
+    byType.set(t, [...(byType.get(t) ?? []), n])
+  }
+  return [...byType.entries()].map(([room_type, room_numbers]) => ({ room_type, room_numbers }))
+}
+
+/**
+ * The rooms inside a composite with each one's price on a package (from the
+ * booking's package snapshot), for the breakdown shown on bookings and
+ * confirmations. `sum` is what the rooms would cost separately.
+ */
+export function compositeBreakdown(roomType: string, roomPrices: Record<string, number> | null | undefined) {
+  const comp = COMPOSITE_ROOMS[roomType as RoomType]
+  if (!comp) return null
+  const rooms = comp.room_numbers.map((n) => {
+    const t = ROOM_NUMBER_TO_TYPE[n]
+    return { room_number: n, room_type: t as string, price: Number(roomPrices?.[t] ?? 0) }
+  })
+  return { rooms, sum: rooms.reduce((s, r) => s + r.price, 0) }
 }
 
 export const isComposite = (roomType: string): boolean => roomType in COMPOSITE_ROOMS
+
+/** Plain names for room types, for text built outside a page's own labels. */
+export const ROOM_TYPE_LABEL: Record<string, string> = {
+  cottage: 'Cottage', eco_deluxe: 'Eco Deluxe', deluxe: 'Deluxe', superior_deluxe: 'Superior Deluxe',
+  premium_deluxe: 'Premium Deluxe', premium: 'Premium', super_premium: 'Super Premium', tree_house: 'Tree House',
+  villa_2br: 'Two-bedroom Villa', pool_villa: 'Pool-Side Main Villa',
+  super_premium_canopy: 'Super Premium Canopy', premium_deluxe_canopy: 'Premium Deluxe Canopy',
+  deluxe_canopy: 'Deluxe Canopy', conference_room: 'Conference Room',
+}
+
+/**
+ * What a composite is made of, in words. For guests (numbers off):
+ * "1 Super Premium, 1 Premium, 1 Premium Deluxe, 2 Deluxe, …". For staff
+ * (numbers on): "101 Super Premium, 102 Premium, …, 202 & 205 Deluxe, …".
+ * Null for an ordinary room.
+ */
+export function compositeIncludes(roomType: string, opts: { numbers?: boolean } = {}): string | null {
+  const parts = compositeParts(roomType)
+  if (!parts.length) return null
+  return parts.map((p) => {
+    const name = ROOM_TYPE_LABEL[p.room_type] ?? p.room_type.replace(/_/g, ' ')
+    if (!opts.numbers) return `${p.room_numbers.length} ${name}`
+    const nums = p.room_numbers.length > 1
+      ? `${p.room_numbers.slice(0, -1).join(', ')} & ${p.room_numbers[p.room_numbers.length - 1]}`
+      : p.room_numbers[0]
+    return `${nums} ${name}`
+  }).join(', ')
+}
 
 /**
  * WHOLE-DAY rooms are sold by the day with a package, not as a bedroom: the

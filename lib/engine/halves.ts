@@ -35,15 +35,23 @@
  * tests pin the resort's own scenario.
  */
 
-import { COMPOSITE_ROOMS, isWholeDay } from '@/lib/config/rooms'
+import { COMPOSITE_ROOMS, ROOM_NUMBER_TO_TYPE, compositeParts, isWholeDay } from '@/lib/config/rooms'
 import type { RoomType } from '@/lib/supabase/types'
 
-/** A composite room as the physical rooms it occupies; anything else as is. */
-function expandComposite<T extends { room_type: string; qty: number; room_numbers?: string[]; evening_rooms?: string[] }>(r: T): T {
+/** A composite room as the physical rooms it occupies — one row per room
+ *  type inside it (the Pool-Side Main Villa spans six types); anything else
+ *  as is. */
+function expandComposite<T extends { room_type: string; qty: number; room_numbers?: string[]; evening_rooms?: string[] }>(r: T): T[] {
   const comp = COMPOSITE_ROOMS[r.room_type as RoomType]
-  if (!comp) return r
+  if (!comp) return [r]
   const nums = (r.room_numbers ?? []).length ? (r.room_numbers as string[]) : comp.room_numbers
-  return { ...r, room_type: comp.component_type, qty: r.qty * comp.room_numbers.length, room_numbers: nums }
+  return compositeParts(r.room_type, nums).map((part) => ({
+    ...r,
+    room_type: part.room_type,
+    qty: r.qty > 0 ? part.room_numbers.length : 0,
+    room_numbers: part.room_numbers,
+    ...(r.evening_rooms ? { evening_rooms: r.evening_rooms.filter((n) => part.room_numbers.includes(n)) } : {}),
+  }))
 }
 
 export interface StayRoom {
@@ -77,7 +85,7 @@ export interface OccupancyRecord {
 /** What a stay occupies on one date, split into halves. */
 export function occupancyOnDate(stay: StayLike, date: string): OccupancyRecord[] {
   const out: OccupancyRecord[] = []
-  const all = stay.rooms.map(expandComposite)
+  const all = stay.rooms.flatMap(expandComposite)
   // Whole-day rooms: both halves of the arrival date, nothing after.
   if (stay.visit_date === date) {
     for (const r of all) {
@@ -172,7 +180,7 @@ export function findHalvesConflict(
 ): string | null {
   const totals = totalsByType(occupancy)
 
-  for (const req of requested.map(expandComposite)) {
+  for (const req of requested.flatMap(expandComposite)) {
     if (req.qty <= 0) continue
     const total = inventory.get(req.room_type) ?? 0
     const t = totals.get(req.room_type) ?? { day: 0, night: 0, either: 0, dayNums: new Set<string>(), nightNums: new Set<string>() }
@@ -250,9 +258,9 @@ export function availabilityByHalves(
     // A composite is free only when every physical room it stands on is.
     const comp = COMPOSITE_ROOMS[inv.room_type as RoomType]
     if (comp) {
-      const c = totals.get(comp.component_type)
-      const dayTaken   = comp.room_numbers.some((n) => c?.dayNums.has(n))
-      const nightTaken = comp.room_numbers.some((n) => c?.nightNums.has(n))
+      const of = (n: string) => totals.get(ROOM_NUMBER_TO_TYPE[n])
+      const dayTaken   = comp.room_numbers.some((n) => of(n)?.dayNums.has(n))
+      const nightTaken = comp.room_numbers.some((n) => of(n)?.nightNums.has(n))
       const bd = dayTaken ? 1 : 0, bn = nightTaken ? 1 : 0, ba = dayTaken || nightTaken ? 1 : 0
       return {
         room_type: inv.room_type, booked_day: bd, booked_night: bn, booked_any: ba,

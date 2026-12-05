@@ -1,5 +1,5 @@
 import { formatBDT } from '@/lib/formatters/currency'
-import { chargedNights, isWholeDay } from '@/lib/config/rooms'
+import { chargedNights, isWholeDay, compositeIncludes } from '@/lib/config/rooms'
 import { formatDate, formatDateRange } from '@/lib/formatters/dates'
 import type { QuoteWithRooms, BookingWithRooms, SettingsMap, RoomType } from '@/lib/supabase/types'
 import { rowsToSegments, sortSegments, shortDayLabel } from '@/lib/bookings/group-itinerary'
@@ -30,6 +30,7 @@ const ROOM_LABELS: Record<RoomType, string> = {
   super_premium:  'Super Premium',
   tree_house:     'Tree House',
   villa_2br:     'Two-bedroom Villa',
+  pool_villa:    'Pool-Side Main Villa',
   super_premium_canopy: 'Super Premium Canopy',
   premium_deluxe_canopy: 'Premium Deluxe Canopy',
   deluxe_canopy: 'Deluxe Canopy',
@@ -178,6 +179,9 @@ export function PrintLayout({ quote, booking, settings }: PrintLayoutProps) {
                   <tr key={room.id} className="border-b border-gray-100 print:break-inside-avoid">
                     <Td>
                       {ROOM_LABELS[room.room_type] ?? room.room_type}
+                      {compositeIncludes(room.room_type) && (
+                        <span className="block text-xs text-gray-500">Includes {compositeIncludes(room.room_type)}</span>
+                      )}
                       {evening > 0 && (
                         <span className="text-xs text-gray-500">
                           {evening >= room.qty ? ` (from ${handoverLabel})` : ` (${evening} of ${room.qty} from ${handoverLabel})`}
