@@ -13,7 +13,7 @@ const DUTIES = [
   { key: 'can_prepare', label: 'Prepare', hint: 'make requisitions, add bills' },
   { key: 'can_check', label: 'Check', hint: 'checks requisitions' },
   { key: 'can_approve', label: 'Approve', hint: 'approves (MD); sets up projects' },
-  { key: 'can_pay', label: 'Pay', hint: 'pays bills, labour & food; holds cash' },
+  { key: 'can_pay', label: 'Pay', hint: 'records bill payments, labour & food' },
 ] as const
 type DutyKey = typeof DUTIES[number]['key']
 

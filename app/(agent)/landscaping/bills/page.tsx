@@ -8,7 +8,7 @@ import { StampedPhotos } from '@/components/landscaping/StampedPhotos'
 import { FilterChips, LinkButton, LsEmpty, LsSection, Money, TAP, fmtDay } from '@/components/landscaping/ui'
 import { requirePermission } from '@/lib/auth/permissions'
 import { getLsMe, listBills } from '@/lib/queries/landscaping'
-import { billableRequisitions, myCashInHand, searchBills, supplierNames } from '@/lib/queries/landscaping-extra-bills'
+import { billableRequisitions, searchBills, supplierNames } from '@/lib/queries/landscaping-extra-bills'
 import { formatReqNo } from '@/lib/landscaping/money'
 import type { BillStatus } from '@/lib/landscaping/money'
 import { cn } from '@/lib/utils'
@@ -35,8 +35,8 @@ export default async function BillsPage({ searchParams }: { searchParams: { stat
   const me = await getLsMe()
   const canAdd = !!me && (me.can_prepare || me.can_pay || me.is_admin)
   const canPay = !!me && (me.can_pay || me.is_admin)
-  const [all, suppliers, reqs, cash] = await Promise.all([
-    listBills(), canAdd ? supplierNames() : Promise.resolve([]), canAdd ? billableRequisitions() : Promise.resolve([]), myCashInHand(me),
+  const [all, suppliers, reqs] = await Promise.all([
+    listBills(), canAdd ? supplierNames() : Promise.resolve([]), canAdd ? billableRequisitions() : Promise.resolve([]),
   ])
   const searched = searchBills(all, q)
   const bills = status ? searched.filter((b) => b.status === status) : searched
@@ -105,7 +105,7 @@ export default async function BillsPage({ searchParams }: { searchParams: { stat
                       </div>
                       {canPay && anyUnpaid && (
                         <div className="flex sm:w-20 sm:justify-end">
-                          {unpaid && <PayBillButton billId={b.id} due={owe} label={`${b.supplier_name} bill ${b.bill_no ?? ''}`} cashInHand={cash} />}
+                          {unpaid && <PayBillButton billId={b.id} due={owe} label={`${b.supplier_name} bill ${b.bill_no ?? ''}`} />}
                         </div>
                       )}
                     </div>

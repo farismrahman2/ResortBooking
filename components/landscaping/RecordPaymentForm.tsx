@@ -18,7 +18,7 @@ import { FORM_CARD, FormActionBar } from './RequisitionForm'
 import { cn } from '@/lib/utils'
 
 const today = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10)
-type Method = 'cash' | 'cash_past' | 'bkash' | 'bank' | 'cheque'
+type Method = 'cash' | 'bkash' | 'bank' | 'cheque'
 
 /**
  * Upload an approved requisition's payment: requisition number, the signed
@@ -74,7 +74,7 @@ export function RecordPaymentForm({ requisitions, suppliers, initialReqId }: {
     start(async () => {
       const r = await safeCall(() => recordRequisitionPayment({
         requisition_id: req.id, requisition_slip_paths: reqSlip, payment_slip_paths: paySlip,
-        amount: Number(amount), pay_date: date, method: method === 'cash_past' ? 'cash' : method, from_float: method === 'cash',
+        amount: Number(amount), pay_date: date, method,
         reference, note,
         bill_id: chosenBill?.id ?? null,
         supplier_id: !chosenBill && supplierId && supplierId !== '__new' ? supplierId : null,
@@ -151,7 +151,7 @@ export function RecordPaymentForm({ requisitions, suppliers, initialReqId }: {
       <div className="grid grid-cols-2 gap-3">
         <Select label="Paid by" value={method} onChange={(e) => setMethod(e.target.value as Method)}>
           <option value="bank">Bank</option><option value="bkash">bKash</option><option value="cheque">Cheque</option>
-          <option value="cash">Cash (from my cash in hand)</option><option value="cash_past">Cash — paid before the system</option>
+          <option value="cash">Cash</option>
         </Select>
         <Input label="Reference (optional)" placeholder="Cheque / TrxID" value={reference} onChange={(e) => setReference(e.target.value)} />
       </div>

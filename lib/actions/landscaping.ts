@@ -381,9 +381,9 @@ export async function addBill(input: {
   return { success: true, data: { id: data.id, overBy: spend.overBy } }
 }
 
-/** Pay a bill in full or in part. Cash can come out of the payer's float. */
+/** Pay a bill in full or in part. */
 export async function payBill(input: {
-  bill_id: string; amount: number; pay_date: string; method: Method; reference?: string; from_float?: boolean
+  bill_id: string; amount: number; pay_date: string; method: Method; reference?: string
   /** Photo/PDF of the payment slip (receipt / challan) and remarks. */
   photo_path?: string | null; note?: string
   photo_paths?: string[]
@@ -400,7 +400,7 @@ export async function payBill(input: {
   if (amount > due + 0.005) return fail(`Only ${formatBDT(due)} is still due on this bill`)
   const { error } = await db().from('ls_bill_payments').insert({
     bill_id: bill.id, amount, pay_date: input.pay_date || todayIso(), method: input.method, reference: input.reference?.trim() || null,
-    float_holder: input.method === 'cash' && input.from_float !== false ? me.user_id : null,
+    float_holder: null,   // landscaping tracks spending, not whose cash it was
     photo_path: input.photo_paths ? input.photo_paths[0] ?? null : input.photo_path || null,
     extra_photo_paths: input.photo_paths ? input.photo_paths.slice(1) : [],
     note: input.note?.trim() || null,
@@ -425,7 +425,6 @@ export interface RequisitionPaymentInput {
   amount: number
   pay_date: string
   method: Method
-  from_float?: boolean
   reference?: string
   note?: string
   /** Pay this bill; or, with no bill, record the supplier's bill for this payment. */
@@ -462,7 +461,7 @@ export async function recordRequisitionPayment(input: RequisitionPaymentInput): 
     billId = b.data.id
   }
   const paid = await payBill({
-    bill_id: billId, amount, pay_date: input.pay_date, method: input.method, from_float: input.from_float,
+    bill_id: billId, amount, pay_date: input.pay_date, method: input.method,
     reference: input.reference, photo_paths: paySlips, note: input.note,
   })
   if (!paid.success) {
@@ -566,27 +565,13 @@ export async function removeBillPayment(paymentId: string): Promise<ActionResult
   return { success: true }
 }
 
-// ─── Cash floats & direct spending ──────────────────────────────────────────
+// ─── Direct spending (labour, food, other) ─────────────────────────────────
 
-/** Cash handed to an accountant from the drawer, or handed back. Admin only. */
-export async function recordCash(input: { holder: string; kind: 'given' | 'returned'; amount: number; mov_date: string; note?: string }): Promise<ActionResult> {
-  const me = await gate('admin'); if (typeof me === 'string') return fail(me)
-  const amount = money(input.amount)
-  if (amount <= 0) return fail('Enter the amount')
-  if (!['given', 'returned'].includes(input.kind)) return fail('Given or returned?')
-  const { error } = await db().from('ls_cash_movements').insert({
-    holder: input.holder, kind: input.kind, amount, mov_date: input.mov_date || todayIso(), note: input.note?.trim() || null,
-  })
-  if (error) return fail(error.message)
-  refresh('/landscaping/cash')
-  return { success: true }
-}
-
-/** Daily labour, food, transport, tools or other — paid from the payer's float or by bKash/bank. */
+/** Daily labour, food, transport, tools or other spending. */
 export async function addExpense(input: {
   project_id: string | null; exp_date: string; category: 'labour' | 'food' | 'transport' | 'tools' | 'other' | 'before_system'
   description?: string; workers?: number | null; rate?: number | null; amount?: number
-  payee?: string; method: Method; from_float?: boolean; photo_path?: string | null
+  payee?: string; method: Method; photo_path?: string | null
   work_category_id?: string | null
 }): Promise<ActionResult> {
   const me = await gate('pay'); if (typeof me === 'string') return fail(me)
@@ -598,7 +583,7 @@ export async function addExpense(input: {
   const { error } = await db().from('ls_expenses').insert({
     project_id: input.project_id || null, exp_date: input.exp_date || todayIso(), category: input.category,
     description: input.description?.trim() || null, workers, rate, amount, payee: input.payee?.trim() || null,
-    method: input.method, float_holder: input.method === 'cash' && input.from_float !== false ? me.user_id : null,
+    method: input.method, float_holder: null,
     photo_path: input.photo_path || null, work_category_id: input.work_category_id || null,
   })
   if (error) return fail(error.message)

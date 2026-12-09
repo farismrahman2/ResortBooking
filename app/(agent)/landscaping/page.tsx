@@ -3,7 +3,7 @@ import { AlertTriangle, ClipboardCheck, Plus, Receipt, Users } from 'lucide-reac
 import { LsPage } from '@/components/landscaping/LsNav'
 import { LsStatus, LsTag } from '@/components/landscaping/LsStatus'
 import { PayBillButton } from '@/components/landscaping/PayBillButton'
-import { LinkButton, ListRow, LsEmpty, LsSection, Money, StatTile, TAP, fmtTk } from '@/components/landscaping/ui'
+import { LinkButton, ListRow, LsEmpty, LsSection, Money, StatTile, TAP } from '@/components/landscaping/ui'
 import { requirePermission } from '@/lib/auth/permissions'
 import { getLsMe, landscapingOverview } from '@/lib/queries/landscaping'
 import { myOpenRequisitions } from '@/lib/queries/landscaping-extra-bills'
@@ -24,7 +24,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-/** Landscaping → Overview: what's waiting for me, what's owed, cash in hand. */
+/** Landscaping → Overview: what's waiting for me, what's owed, what was spent. */
 export default async function LandscapingOverview() {
   await requirePermission('landscaping', 'read')
   const me = await getLsMe()
@@ -35,20 +35,14 @@ export default async function LandscapingOverview() {
     landscapingOverview(me),
     canPrepare ? myOpenRequisitions(me) : Promise.resolve({ sentBack: [], drafts: [] }),
   ])
-  const myCash = me ? o.floats.find((f) => f.holder === me.user_id)?.balance : undefined
   const reviews = [...o.toApprove.map((r) => ({ ...r, step: 'Approve' as const })), ...o.toCheck.map((r) => ({ ...r, step: 'Check' as const }))]
   const billsToPay = canPay ? [...o.unpaidBills].sort((a, b) => a.bill_date.localeCompare(b.bill_date)) : []
   const waitingCount = reviews.length + mine.sentBack.length + mine.drafts.length + billsToPay.length
-  const cashWithAccountants = o.floats.reduce((s, f) => s + f.balance, 0)
 
   const quick = [
     canAddBill && <LinkButton key="bill" href="/landscaping/bills"><Receipt size={15} /> Add bill</LinkButton>,
     canPay && <LinkButton key="cash" href="/landscaping/cash"><Users size={15} /> Labour / food</LinkButton>,
   ].filter(Boolean)
-  // Negative = more paid out of the accountants' cash than was handed to them.
-  const cashHint = cashWithAccountants < -0.5
-    ? 'More paid out than handed over — record cash given on the Cash page'
-    : typeof myCash === 'number' && canPay ? `You hold ${fmtTk(myCash)}` : undefined
 
   return (
     <LsPage tab="overview" title="Landscaping" subtitle="Garden Centre · Care with Green"
@@ -62,8 +56,7 @@ export default async function LandscapingOverview() {
           <StatTile label="Money out this month" value={<Money value={o.moneyOutMonth} />} />
           <StatTile label="Unpaid supplier bills" value={<Money value={o.unpaidTotal} kind="owed" />} href="/landscaping/bills?status=unpaid"
             sub={o.unpaidBills.length ? `${o.unpaidBills.length} bill${o.unpaidBills.length === 1 ? '' : 's'}` : 'All paid'} />
-          <StatTile label="Cash with accountants" value={fmtTk(cashWithAccountants)} href="/landscaping/cash"
-            tone={cashWithAccountants < -0.5 ? 'bad' : 'neutral'} sub={cashHint} />
+          <StatTile label="Labour / food / other this month" value={<Money value={o.spendingMonth} />} href="/landscaping/cash" />
         </div>
 
         {o.overBudget.length > 0 && (
@@ -131,7 +124,7 @@ export default async function LandscapingOverview() {
                   {billsToPay.slice(0, BILLS_SHOWN).map((b) => (
                     <ListRow key={b.id} href={`/landscaping/requisitions/${b.requisition_id}`}
                       amount={<Money value={b.amount - b.paid} kind="owed" />} sub="Due"
-                      action={<PayBillButton billId={b.id} due={b.amount - b.paid} label={`${b.supplier_name} bill ${b.bill_no ?? ''}`} cashInHand={myCash} />}>
+                      action={<PayBillButton billId={b.id} due={b.amount - b.paid} label={`${b.supplier_name} bill ${b.bill_no ?? ''}`} />}>
                       <p className="truncate text-sm font-medium text-gray-900">{b.supplier_name}</p>
                       <p className="text-xs text-gray-500">Bill {b.bill_no ?? '—'} · Req {b.req_no ? formatReqNo(b.req_no) : '—'}</p>
                     </ListRow>

@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { listRequisitions, type LsBillRow, type LsMe } from '@/lib/queries/landscaping'
-import { floatBalance, formatReqNo } from '@/lib/landscaping/money'
+import { formatReqNo } from '@/lib/landscaping/money'
 
 /**
  * LANDSCAPING — extra reads for the bills / suppliers / overview pages. Same
@@ -25,25 +25,6 @@ export async function billableRequisitions(): Promise<LsBillableRequisition[]> {
     id: r.id, req_no: r.req_no, description: r.description, total: r.total, project_code: r.project_code,
     billed: r.billed, left: Math.round((r.total - r.billed) * 100) / 100,
   }))
-}
-
-/** Cash the signed-in payer should be holding (given − returned − spent). Null when not a payer. */
-export async function myCashInHand(me: LsMe | null): Promise<number | null> {
-  if (!me || !(me.can_pay || me.is_admin)) return null
-  const [{ data: moves }, { data: pays }, { data: exps }] = await Promise.all([
-    db().from('ls_cash_movements').select('kind, amount').eq('holder', me.user_id),
-    db().from('ls_bill_payments').select('amount').eq('float_holder', me.user_id),
-    db().from('ls_expenses').select('amount').eq('float_holder', me.user_id),
-  ])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const M = (moves ?? []) as any[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const amounts = (xs: any[] | null) => (xs ?? []).map((x) => n(x.amount))
-  return floatBalance({
-    given: M.filter((m) => m.kind === 'given').map((m) => n(m.amount)),
-    returned: M.filter((m) => m.kind === 'returned').map((m) => n(m.amount)),
-    paidBills: amounts(pays), expenses: amounts(exps),
-  }).balance
 }
 
 export interface LsMyRequisition { id: string; req_no: number; description: string; total: number; status: string; req_date: string }

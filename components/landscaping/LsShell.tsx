@@ -22,7 +22,7 @@ const ITEMS: Item[] = [
   { key: 'requisitions', label: 'Requisitions',      short: 'Requisitions', href: '/landscaping/requisitions', icon: ClipboardList },
   { key: 'payments',     label: 'Payment records',   short: 'Payments', href: '/landscaping/payments',     icon: FileCheck2 },
   { key: 'bills',        label: 'Supplier bills',    short: 'Bills',    href: '/landscaping/bills',        icon: Receipt },
-  { key: 'cash',         label: 'Cash & spending',   href: '/landscaping/cash',         icon: Wallet },
+  { key: 'cash',         label: 'Spending',          href: '/landscaping/cash',         icon: Wallet },
   { key: 'projects',     label: 'Projects',          href: '/landscaping/projects',     icon: FolderKanban },
   { key: 'suppliers',    label: 'Suppliers',         href: '/landscaping/suppliers',    icon: Truck },
   { key: 'reports',      label: 'Reports',           href: '/landscaping/reports',      icon: BarChart3, manager: true },

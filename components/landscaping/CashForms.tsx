@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Banknote, HardHat } from 'lucide-react'
+import { HardHat } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { Select } from '@/components/ui/Select'
-import { addExpense, recordCash } from '@/lib/actions/landscaping'
+import { addExpense } from '@/lib/actions/landscaping'
 import { formatBDT } from '@/lib/formatters/currency'
 import { safeCall } from '@/lib/actions/safe-call'
 import { toast } from '@/lib/toast'
@@ -28,54 +28,7 @@ function FormFooter({ pending, onCancel, onSave }: { pending: boolean; onCancel:
   )
 }
 
-/** Admin: cash handed to an accountant from the drawer, or handed back. */
-export function GiveCashForm({ holders }: { holders: Array<{ user_id: string; name: string }> }) {
-  const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [pending, start] = useTransition()
-  const [holder, setHolder] = useState(holders[0]?.user_id ?? '')
-  const [kind, setKind] = useState<'given' | 'returned'>('given')
-  const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(today())
-  const [note, setNote] = useState('')
-  const [errs, setErrs] = useState<{ holder?: string; amount?: string }>({})
-  function save() {
-    const e = { holder: holder ? undefined : 'Choose the accountant', amount: Number(amount) > 0 ? undefined : 'Enter the amount' }
-    setErrs(e)
-    if (e.holder || e.amount) return
-    start(async () => {
-      const r = await safeCall(() => recordCash({ holder, kind, amount: Number(amount), mov_date: date, note }))
-      if (!r.success) { toast.error(r.error); return }
-      toast.success(kind === 'given' ? 'Cash handed over recorded' : 'Cash returned recorded'); setOpen(false); setAmount(''); setNote(''); router.refresh()
-    })
-  }
-  const close = () => { setOpen(false); setErrs({}) }
-  return (
-    <>
-      <Button variant="outline" size="md" className={`${TAP} gap-1.5`} onClick={() => setOpen(true)}><Banknote size={14} /> Give cash<span className="hidden sm:inline"> / take back</span></Button>
-      <Modal open={open} onClose={close} title="Cash from the drawer" footer={<FormFooter pending={pending} onCancel={close} onSave={save} />}>
-        <div className="space-y-3">
-          {holders.length === 0 && <p className="text-sm text-amber-700">Nobody is set to make payments yet — tick “Pay” for them in Team.</p>}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Select label="Accountant" value={holder} onChange={(e) => { setHolder(e.target.value); setErrs({ ...errs, holder: undefined }) }} className={TAP} error={errs.holder}>
-              {holders.map((h) => <option key={h.user_id} value={h.user_id}>{h.name}</option>)}
-            </Select>
-            <Select label="What happened" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={TAP}
-              options={[{ value: 'given', label: 'Given to them' }, { value: 'returned', label: 'Returned by them' }]} />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Amount (Tk)" required type="number" step="any" inputMode="decimal" value={amount} error={errs.amount}
-              onChange={(e) => { setAmount(e.target.value); setErrs({ ...errs, amount: undefined }) }} />
-            <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <Input label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-        </div>
-      </Modal>
-    </>
-  )
-}
-
-/** Daily labour, managers' food, transport, tools or other — paid from my cash or by bKash/bank. */
+/** Daily labour, managers' food, transport, tools or other spending. */
 export function ExpenseForm({ projects, categories = [] }: { projects: Array<{ id: string; code: string; title: string; label?: string }>; categories?: CategoryOpt[] }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -88,7 +41,7 @@ export function ExpenseForm({ projects, categories = [] }: { projects: Array<{ i
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
   const [payee, setPayee] = useState('')
-  const [method, setMethod] = useState<'cash' | 'cash_past' | 'bkash' | 'bank' | 'cheque'>('cash')
+  const [method, setMethod] = useState<'cash' | 'bkash' | 'bank' | 'cheque'>('cash')
   const [photo, setPhoto] = useState<string | null>(null)
   const [workCategory, setWorkCategory] = useState('')
   const [errs, setErrs] = useState<{ amount?: string; workers?: string; rate?: string }>({})
@@ -118,8 +71,7 @@ export function ExpenseForm({ projects, categories = [] }: { projects: Array<{ i
     start(async () => {
       const r = await safeCall(() => addExpense({
         project_id: projectId || null, exp_date: date, category, description, payee, photo_path: photo,
-        // Spent before the system: never from anyone's current cash in hand.
-        method: method === 'cash_past' ? 'cash' : method, from_float: method !== 'cash_past' && category !== 'before_system',
+        method,
         workers: category === 'labour' && workers ? Number(workers) : null, rate: category === 'labour' && rate ? Number(rate) : null,
         amount: category === 'labour' && labourTotal > 0 ? labourTotal : Number(amount),
         work_category_id: workCategory || null,
@@ -178,7 +130,7 @@ export function ExpenseForm({ projects, categories = [] }: { projects: Array<{ i
             <Input label="Paid to (optional)" placeholder="Sardar / shop" value={payee} onChange={(e) => setPayee(e.target.value)} />
             <Select label="Paid by" value={method} onChange={(e) => setMethod(e.target.value as typeof method)} className={TAP}
               options={[
-                { value: 'cash', label: 'Cash (from my cash in hand)' }, { value: 'cash_past', label: 'Cash — paid before the system' },
+                { value: 'cash', label: 'Cash' },
                 { value: 'bkash', label: 'bKash' }, { value: 'bank', label: 'Bank' }, { value: 'cheque', label: 'Cheque' },
               ]} />
           </div>

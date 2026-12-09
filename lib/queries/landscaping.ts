@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUserContext } from '@/lib/auth/permissions'
 import {
-  accountStatement, billStatus, floatBalance, projectFinancials, requisitionSpend, subProjectBudget, supplierBalance,
+  accountStatement, billStatus, projectFinancials, requisitionSpend, subProjectBudget, supplierBalance,
   nextReqNo, withSubProjects, groupSpend, lastRates, priceHistory, type AccountEntry, type BillStatus, type ProjectInputs, type RateRow,
 } from '@/lib/landscaping/money'
 
@@ -466,32 +466,7 @@ export async function getSupplierLedger(id: string) {
   return { supplier: s, bills, ledger, ...supplierBalance(n(s.opening_balance), bills.map((b) => b.amount), bills.map((b) => b.paid)) }
 }
 
-// ─── Cash floats & direct spending ──────────────────────────────────────────
-
-export async function cashFloats() {
-  const [members, { data: moves }, { data: pays }, { data: exps }] = await Promise.all([
-    listLsMembers(),
-    db().from('ls_cash_movements').select('*').order('mov_date', { ascending: false }),
-    db().from('ls_bill_payments').select('float_holder, amount').not('float_holder', 'is', null),
-    db().from('ls_expenses').select('float_holder, amount').not('float_holder', 'is', null),
-  ])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const M = (moves ?? []) as any[], P = (pays ?? []) as any[], E = (exps ?? []) as any[]
-  const holders = new Set<string>([...members.filter((m) => m.can_pay).map((m) => m.user_id), ...M.map((m) => m.holder)])
-  const names = await namesFor([...holders])
-  return {
-    floats: [...holders].map((h) => ({
-      holder: h, name: names.get(h) ?? 'Unknown',
-      ...floatBalance({
-        given: M.filter((m) => m.holder === h && m.kind === 'given').map((m) => n(m.amount)),
-        returned: M.filter((m) => m.holder === h && m.kind === 'returned').map((m) => n(m.amount)),
-        paidBills: P.filter((p) => p.float_holder === h).map((p) => n(p.amount)),
-        expenses: E.filter((e) => e.float_holder === h).map((e) => n(e.amount)),
-      }),
-    })).sort((a, b) => a.name.localeCompare(b.name)),
-    movements: M.slice(0, 100).map((m) => ({ ...m, amount: n(m.amount), holder_name: names.get(m.holder) ?? 'Unknown' })),
-  }
-}
+// ─── Direct spending ────────────────────────────────────────────────────────
 
 export async function listExpenses(opts: { projectId?: string; category?: string } = {}) {
   let q = db().from('ls_expenses').select('*, project:ls_projects(code)').order('exp_date', { ascending: false }).limit(500)
@@ -508,8 +483,8 @@ export async function listExpenses(opts: { projectId?: string; category?: string
 
 export async function landscapingOverview(me: LsMe | null) {
   const monthStart = new Date().toISOString().slice(0, 8) + '01'
-  const [reqs, bills, { floats }, projects, { data: recs }, { data: exps }] = await Promise.all([
-    listRequisitions(), listBills(), cashFloats(), projectsWithFinancials(),
+  const [reqs, bills, projects, { data: recs }, { data: exps }] = await Promise.all([
+    listRequisitions(), listBills(), projectsWithFinancials(),
     db().from('ls_client_receipts').select('amount').gte('receipt_date', monthStart),
     db().from('ls_expenses').select('amount').gte('exp_date', monthStart),
   ])
@@ -521,7 +496,7 @@ export async function landscapingOverview(me: LsMe | null) {
     overBudget: reqs.filter((r) => r.overBudget),
     unpaidBills: bills.filter((b) => b.status !== 'paid'),
     unpaidTotal: bills.reduce((s, b) => s + (b.amount - b.paid), 0),
-    floats,
+    spendingMonth: sum(exps),
     projects: projects.filter((p) => p.status === 'active' && !p.parent_id),
     moneyInMonth: sum(recs),
     moneyOutMonth: paidThisMonth + sum(exps),

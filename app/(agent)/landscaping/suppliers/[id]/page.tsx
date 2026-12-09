@@ -10,7 +10,6 @@ import { LinkButton, ListRow, LsEmpty, LsSection, Money, StatTile, TAP, fmtDay }
 import { WhatsAppLink } from '@/components/ui/WhatsAppLink'
 import { requirePermission } from '@/lib/auth/permissions'
 import { getLsMe, getSupplierLedger } from '@/lib/queries/landscaping'
-import { myCashInHand } from '@/lib/queries/landscaping-extra-bills'
 import { formatReqNo } from '@/lib/landscaping/money'
 import { cn } from '@/lib/utils'
 
@@ -22,7 +21,6 @@ export default async function SupplierLedgerPage({ params }: { params: { id: str
   if (!data) notFound()
   const { supplier, ledger, bills } = data
   const canPay = !!me && (me.can_pay || me.is_admin)
-  const cash = canPay ? await myCashInHand(me) : null
   const reqOf = new Map(bills.map((b) => [b.id, b]))
   const unpaid = bills.filter((b) => b.status !== 'paid').sort((a, b) => a.bill_date.localeCompare(b.bill_date))
   const phone: string | null = supplier.phone?.trim() || null
@@ -60,7 +58,7 @@ export default async function SupplierLedgerPage({ params }: { params: { id: str
               {unpaid.map((b) => (
                 <ListRow key={b.id} href={`/landscaping/requisitions/${b.requisition_id}`}
                   amount={<Money value={b.amount - b.paid} kind="owed" />} sub={b.paid > 0 ? <>of <Money value={b.amount} /></> : 'Due'}
-                  action={canPay ? <PayBillButton billId={b.id} due={b.amount - b.paid} label={`${supplier.name} bill ${b.bill_no ?? ''}`} cashInHand={cash} /> : undefined}>
+                  action={canPay ? <PayBillButton billId={b.id} due={b.amount - b.paid} label={`${supplier.name} bill ${b.bill_no ?? ''}`} /> : undefined}>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium text-gray-900">Bill {b.bill_no ?? '—'}</span>
                     <LsStatus status={b.status} />

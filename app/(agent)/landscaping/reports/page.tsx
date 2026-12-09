@@ -1,7 +1,7 @@
 import { LsPage } from '@/components/landscaping/LsNav'
-import { LsEmpty, LsSection, Money, fmtTk } from '@/components/landscaping/ui'
+import { LsEmpty, LsSection, Money } from '@/components/landscaping/ui'
 import { requirePermission } from '@/lib/auth/permissions'
-import { cashFloats, itemPriceHistory, listSuppliers, monthlyPnl, projectsWithFinancials, spendAnalysis } from '@/lib/queries/landscaping'
+import { itemPriceHistory, listSuppliers, monthlyPnl, projectsWithFinancials, spendAnalysis } from '@/lib/queries/landscaping'
 import { formatBDT } from '@/lib/formatters/currency'
 import { PeriodPicker } from '@/components/reports/PeriodPicker'
 import { resolvePeriod } from '@/lib/reports/page-params'
@@ -31,7 +31,7 @@ export default async function LandscapingReports({ searchParams }: { searchParam
   const { preset, period, customFrom, customTo } = resolvePeriod({ ...searchParams, period: searchParams.period ?? (explicit ? undefined : 'this_year') })
   const range = { from: toIsoDate(period.from), to: toIsoDate(period.to) }
   const rq = `&from=${range.from}&to=${range.to}`
-  const [months, projects, suppliers, { floats }, spend, prices] = await Promise.all([monthlyPnl(range), projectsWithFinancials(), listSuppliers(), cashFloats(), spendAnalysis(range), itemPriceHistory(range)])
+  const [months, projects, suppliers, spend, prices] = await Promise.all([monthlyPnl(range), projectsWithFinancials(), listSuppliers(), spendAnalysis(range), itemPriceHistory(range)])
   const sum = (k: 'moneyIn' | 'bills' | 'labour' | 'food' | 'other' | 'moneyOut' | 'net') => months.reduce((s, m) => s + m[k], 0)
   const tot = { moneyIn: sum('moneyIn'), bills: sum('bills'), labour: sum('labour'), food: sum('food'), other: sum('other'), moneyOut: sum('moneyOut'), net: sum('net') }
   const owed = suppliers.filter((s) => s.owed > 0)
@@ -39,7 +39,7 @@ export default async function LandscapingReports({ searchParams }: { searchParam
     <LsPage tab="reports" title="Reports" subtitle={period.label}>
         <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm print:hidden">
           <PeriodPicker current={preset} customFrom={customFrom} customTo={customTo} from={range.from} to={range.to} />
-          <p className="mt-1.5 text-xs text-gray-500">Dates apply to money in/out, spending by category, requisitions by person and item rates. Project profit, supplier dues and cash in hand are always as of today.</p>
+          <p className="mt-1.5 text-xs text-gray-500">Dates apply to money in/out, spending by category, requisitions by person and item rates. Project profit and supplier dues are always as of today.</p>
         </div>
         <LsSection title="Money in and out by month" meta="cash basis" csv={`monthly${rq}`}>
           {months.length === 0 ? <LsEmpty title="No money in or out yet." /> : (
@@ -173,18 +173,11 @@ export default async function LandscapingReports({ searchParams }: { searchParam
           </LsSection>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4">
           <LsSection title="Owed to suppliers" meta={owed.length ? <>Due <Money value={owed.reduce((s, x) => s + x.owed, 0)} kind="owed" /></> : undefined} csv="suppliers">
             {owed.length === 0 ? <LsEmpty title="Nothing due to suppliers." /> : (
               <ul className="divide-y divide-gray-100">{owed.map((s) => (
                 <li key={s.id} className="flex gap-3 px-4 py-2.5 text-sm"><span className="min-w-0 flex-1">{s.name}</span><Money value={s.owed} kind="owed" className="flex-shrink-0" /></li>
-              ))}</ul>
-            )}
-          </LsSection>
-          <LsSection title="Cash with each accountant">
-            {floats.length === 0 ? <LsEmpty title="No cash handed out yet." /> : (
-              <ul className="divide-y divide-gray-100">{floats.map((f) => (
-                <li key={f.holder} className="flex gap-3 px-4 py-2.5 text-sm"><span className="min-w-0 flex-1">{f.name}</span><span className={`flex-shrink-0 font-semibold tabular-nums ${f.balance < 0 ? 'text-red-600' : ''}`}>{fmtTk(f.balance)}</span></li>
               ))}</ul>
             )}
           </LsSection>

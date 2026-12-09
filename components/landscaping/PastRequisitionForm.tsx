@@ -100,7 +100,6 @@ export function PastRequisitionForm({ projects, suppliers, people, categories, s
     <div className={cn(FORM_CARD, 'space-y-5')}>
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
         For slips already signed on paper. It is saved as <b>approved</b>, marked “Entered from paper”, and logged.
-        Cash paid back then is <b>not</b> taken from anyone’s current cash in hand.
       </p>
 
       <section>

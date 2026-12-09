@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -32,9 +33,15 @@ export function Modal({ open, onClose, title, children, size = 'md', className, 
     return () => { document.body.style.overflow = '' }
   }, [open])
 
-  if (!open) return null
+  // Drawn at the top of the page, not where it is used: a parent with a blur,
+  // transform or filter (a sticky header, say) would otherwise pin this
+  // "fixed" window to its own small box and push it off the screen.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
 
-  return (
+  if (!open || !mounted) return null
+
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       {/* Backdrop */}
       <div
@@ -65,6 +72,7 @@ export function Modal({ open, onClose, title, children, size = 'md', className, 
         <div className="overflow-y-auto flex-1 p-5">{children}</div>
         {footer && <div className="flex flex-shrink-0 flex-wrap justify-end gap-2 border-t border-gray-200 px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
