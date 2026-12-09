@@ -1,5 +1,6 @@
 import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer'
 import type { CheckoutWithFull } from '@/lib/supabase/types'
+import { showPhone } from '@/lib/checkout/payer'
 
 const styles = StyleSheet.create({
   page: {
@@ -225,6 +226,10 @@ export function Invoice({
   const balance        = subtotalDue - payments
   const isRefund       = balance < 0
 
+  // Date of the last payment at checkout, for "Final payment by".
+  const lastPaid = checkout.payments.map((p) => p.paid_at).filter(Boolean).sort().pop() ?? null
+  const lastPaidOn = lastPaid ? fmtDate(lastPaid) : ''
+
   // Payments grouped by method
   const paymentsByMethod = new Map<string, number>()
   for (const p of checkout.payments) {
@@ -437,6 +442,22 @@ export function Invoice({
             <Text>{bdt(Math.abs(balance))}</Text>
           </View>
         </View>
+
+        {/* Who paid the bill at checkout — one payer per checkout. */}
+        {checkout.payer_name && (
+          <View style={{ marginTop: 10, marginLeft: 'auto', width: 300, borderWidth: 1, borderColor: '#ddd6fe', backgroundColor: '#f5f3ff', borderRadius: 4, padding: 8 }}>
+            <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#6d28d9', letterSpacing: 0.6 }}>FINAL PAYMENT BY</Text>
+            <Text style={{ fontSize: 11, fontWeight: 'bold', marginTop: 2 }}>
+              {checkout.payer_name}
+              {checkout.payer_phone ? `  ·  ${showPhone(checkout.payer_phone)}` : ''}
+            </Text>
+            {payments > 0 && (
+              <Text style={{ fontSize: 8.5, color: '#6b7280', marginTop: 2 }}>
+                {bdt(payments)} paid at checkout{lastPaidOn ? `  ·  ${lastPaidOn}` : ''}
+              </Text>
+            )}
+          </View>
+        )}
 
         {/* Sign */}
         <View style={styles.signLine}>

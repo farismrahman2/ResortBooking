@@ -679,6 +679,12 @@ export interface CheckoutRow {
   guest_reduction_reason: string | null
   guest_reduction_recorded_by: string | null
   guest_reduction_recorded_at: string | null
+  // Who paid the bill (one payer per checkout). NULL on older checkouts.
+  payer_name?: string | null
+  payer_phone?: string | null
+  payer_is_booker?: boolean
+  payer_set_by?: string | null
+  payer_set_at?: string | null
   created_at: string
   updated_at: string
 }

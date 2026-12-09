@@ -23,6 +23,7 @@ import type { CheckoutPaymentRow } from '@/lib/supabase/types'
 import { toast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { safeCall } from '@/lib/actions/safe-call'
+import { PayerPrompt, type PayerInfo } from '@/components/checkout/PayerPrompt'
 
 interface Props {
   checkoutId: string
@@ -33,9 +34,15 @@ interface Props {
   suggestedAmount?: number
   /** Disabled when checkout is finalized/voided */
   disabled?: boolean
+  /** The checkout's one payer; asked for before the first payment when not named yet. */
+  payer?: PayerInfo
+  /** The booker, for "Same as booker". */
+  booker?: { name: string; phone: string | null }
 }
 
-export function PaymentForm({ checkoutId, payments, accounts = [], suggestedAmount, disabled }: Props) {
+export function PaymentForm({ checkoutId, payments, accounts = [], suggestedAmount, disabled, payer, booker }: Props) {
+  // A payment entered before the payer was named waits here while the prompt is open.
+  const [waiting, setWaiting] = useState<AddPaymentInput | null>(null)
   const confirm = useConfirm()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -83,6 +90,12 @@ export function PaymentForm({ checkoutId, payments, accounts = [], suggestedAmou
       return
     }
     setError(null)
+    // One payer per checkout: name them before the first payment.
+    if (booker && !payer?.name) { setWaiting(values); return }
+    record(values)
+  }
+
+  function record(values: AddPaymentInput) {
     startTransition(async () => {
       const r = await safeCall(() => addPayment(checkoutId, values))
       if (!r.success) { setError(r.error); return }
@@ -104,6 +117,16 @@ export function PaymentForm({ checkoutId, payments, accounts = [], suggestedAmou
 
   return (
     <div className="space-y-3">
+      {booker && (
+        <PayerPrompt
+          open={!!waiting}
+          onClose={() => setWaiting(null)}
+          onSaved={() => { const v = waiting; setWaiting(null); if (v) record(v) }}
+          checkoutId={checkoutId}
+          booker={booker}
+          current={payer}
+        />
+      )}
       {unassigned.length > 0 && (
         <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
           <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { MigrationErrorBanner } from '@/components/checkout/MigrationErrorBanner'
 import { CheckoutSummary } from '@/components/checkout/CheckoutSummary'
 import { PaymentForm } from '@/components/checkout/PaymentForm'
+import { PayerCard } from '@/components/checkout/PayerPrompt'
 import { FinalizeAndVoid } from '@/components/checkout/FinalizeAndVoid'
 import { NoShowButton } from '@/components/checkout/NoShowButton'
 import { DiscountButton } from '@/components/checkout/DiscountButton'
@@ -99,6 +100,9 @@ export default async function CheckoutDetailPage({ params }: PageProps) {
   })
 
   const isLocked = checkout?.status === 'finalized' || checkout?.status === 'voided'
+  // Who paid the bill — one payer per checkout (NULL on older checkouts).
+  const booker = { name: booking.customer_name, phone: booking.customer_phone ?? null }
+  const payer = { name: checkout?.payer_name ?? null, phone: checkout?.payer_phone ?? null, isBooker: !!checkout?.payer_is_booker }
 
   return (
     <div className="flex h-full flex-col">
@@ -242,12 +246,16 @@ export default async function CheckoutDetailPage({ params }: PageProps) {
             {!migrationError && checkout && (
               <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 space-y-3">
                 <h3 className="text-sm font-semibold text-gray-900">Payments at Checkout</h3>
+                {/* Phones: the payer sits right above the payments. */}
+                <PayerCard className="lg:hidden" checkoutId={checkout.id} booker={booker} payer={payer} editable={canWrite && !isLocked} />
                 <PaymentForm
                   checkoutId={checkout.id}
                   payments={payments}
                   accounts={paymentAccounts}
                   suggestedAmount={netDue > 0 ? netDue : undefined}
                   disabled={isLocked}
+                  payer={payer}
+                  booker={canWrite ? booker : undefined}
                 />
               </div>
             )}
@@ -255,6 +263,10 @@ export default async function CheckoutDetailPage({ params }: PageProps) {
 
           {/* RIGHT — Sticky bill summary + actions */}
           <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+            {/* Computers: the payer sits with the summary. */}
+            {!migrationError && checkout && (
+              <PayerCard className="hidden lg:flex" checkoutId={checkout.id} booker={booker} payer={payer} editable={canWrite && !isLocked} />
+            )}
             <CheckoutSummary
               bookingTotal={bookingTotal}
               advance={advance}

@@ -50,7 +50,7 @@ export function CheckoutFilterBar({ active, pastDueCount = 0, q = '' }: {
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Find a checkout — guest name, phone or booking no."
+            placeholder="Find a checkout — guest or payer name, phone, booking no."
             aria-label="Search checkouts"
             className="min-h-[44px] w-full rounded-xl border border-gray-200 bg-white pl-9 pr-9 text-sm focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
           />

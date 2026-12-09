@@ -265,7 +265,17 @@ export async function listCheckoutCandidates(opts: {
     // ~110 bookings a month, so a 60-day window needs well over the default.
     .limit(isPastDue ? 500 : 200)
   if (opts.maxVisitDate) query = query.lte('visit_date', opts.maxVisitDate)
-  if (term) query = query.or(`customer_name.ilike.%${term}%,customer_phone.ilike.%${term}%,booking_number.ilike.%${term}%`)
+  if (term) {
+    // Also find the checkout by who paid the bill (payer's name or phone).
+    const digits = term.replace(/\D/g, '')
+    const payerOr = [`payer_name.ilike.%${term}%`, ...(digits.length >= 4 ? [`payer_phone.ilike.%${digits}%`] : [])].join(',')
+    const { data: byPayer } = await db.from('checkouts').select('booking_id').or(payerOr).limit(200)
+    const payerIds = ((byPayer ?? []) as Array<{ booking_id: string }>).map((r) => r.booking_id)
+    query = query.or([
+      `customer_name.ilike.%${term}%`, `customer_phone.ilike.%${term}%`, `booking_number.ilike.%${term}%`,
+      ...(payerIds.length ? [`id.in.(${payerIds.join(',')})`] : []),
+    ].join(','))
+  }
   const { data: bookings } = await query
 
   const ids = (bookings ?? []).map((b: any) => b.id) as string[]

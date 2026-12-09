@@ -17,6 +17,7 @@ import { formatBDT } from '@/lib/formatters/currency'
 import { todayDhaka } from '@/lib/dates'
 import { requiresAccount, missingAccountError } from '@/lib/payments/account-rules'
 import { listAccountsForMethod } from '@/lib/queries/payment-accounts'
+import { setPayerSchema, resolvePayer } from '@/lib/checkout/payer'
 import type { ActionResult, ActionData } from './types'
 
 /** Expense rows this section posts automatically. The expenses table is locked
@@ -49,6 +50,47 @@ async function logHistory(
   }
 }
 
+// ─── Payer (one per checkout) ────────────────────────────────────────────────
+
+/** Name who is paying the bill: the booker, or someone else's name and phone. */
+export async function setCheckoutPayer(checkoutId: string, input: unknown): Promise<ActionData<{ name: string; phone: string | null; isBooker: boolean }>> {
+  try {
+    await requirePermission('checkout', 'write')
+    const parsed = setPayerSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Check the payer details' }
+    const ctx = await getCurrentUserContext()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = createClient() as any
+
+    const { data: checkout } = await db
+      .from('checkouts').select('id, status, booking_id, payer_name, payer_phone').eq('id', checkoutId).maybeSingle()
+    if (!checkout) return { success: false, error: 'Checkout not found' }
+    if (checkout.status !== 'draft') {
+      return { success: false, error: `The payer can't change — checkout is ${checkout.status}.` }
+    }
+    const { data: booking } = await db
+      .from('bookings').select('customer_name, customer_phone').eq('id', checkout.booking_id).single()
+    if (!booking) return { success: false, error: 'Booking not found' }
+
+    const payer = resolvePayer(parsed.data, booking)
+    const { error } = await db.from('checkouts').update({
+      payer_name: payer.name, payer_phone: payer.phone, payer_is_booker: payer.isBooker,
+      payer_set_by: ctx?.user_id ?? null, payer_set_at: new Date().toISOString(),
+    }).eq('id', checkoutId)
+    if (error) return { success: false, error: error.message }
+
+    await logHistory(checkoutId, 'edited', checkout.payer_name ? 'payer_changed' : 'payer_set', {
+      booking_id: checkout.booking_id,
+      payer_name: payer.name, payer_phone: payer.phone, payer_is_booker: payer.isBooker,
+      ...(checkout.payer_name ? { previous_name: checkout.payer_name, previous_phone: checkout.payer_phone } : {}),
+    })
+    revalidatePath(`/checkout/${checkout.booking_id}`)
+    return { success: true, data: payer }
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 // ─── Payments ────────────────────────────────────────────────────────────────
 
 export async function addPayment(
@@ -64,10 +106,14 @@ export async function addPayment(
     const db = supabase as any
 
     const { data: checkout } = await db
-      .from('checkouts').select('id, status, booking_id').eq('id', checkoutId).maybeSingle()
+      .from('checkouts').select('id, status, booking_id, payer_name, payer_phone').eq('id', checkoutId).maybeSingle()
     if (!checkout) return { success: false, error: 'Checkout not found' }
     if (checkout.status !== 'draft') {
       return { success: false, error: `Cannot add payment — checkout is ${checkout.status}.` }
+    }
+    // One payer per checkout, named before the first payment.
+    if (!checkout.payer_name) {
+      return { success: false, error: 'Who is paying the bill? Add the payer first.' }
     }
 
     // Cards and bank transfers must name the terminal / bank they landed in;
@@ -93,6 +139,9 @@ export async function addPayment(
         account_id:  parsed.account_id ?? null,
         card_last4:  parsed.card_last4 ?? null,
         recorded_by: ctx?.user_id ?? null,
+        // A copy of the payer this payment was taken under.
+        payer_name:  checkout.payer_name,
+        payer_phone: checkout.payer_phone ?? null,
       })
       .select('id')
       .single()
@@ -102,6 +151,8 @@ export async function addPayment(
       booking_id: checkout.booking_id,
       amount:     parsed.amount,
       method:     parsed.method,
+      payer_name: checkout.payer_name,
+      payer_phone: checkout.payer_phone ?? null,
     })
 
     revalidatePath(`/checkout/${checkout.booking_id}`)
@@ -157,7 +208,7 @@ export async function finalizeCheckout(
 
     const { data: checkout } = await db
       .from('checkouts')
-      .select('id, status, booking_id, discount_amount')
+      .select('id, status, booking_id, discount_amount, payer_name')
       .eq('id', checkoutId)
       .maybeSingle()
     if (!checkout) return { success: false, error: 'Checkout not found' }
@@ -182,6 +233,11 @@ export async function finalizeCheckout(
     // Every card and bank-transfer line must name its terminal / bank before
     // this checkout is closed. Catches payments recorded before this rule
     // existed, and any that slipped past the form.
+    // Money taken at checkout must say who paid it (printed on the invoice).
+    if ((payments ?? []).length > 0 && !checkout.payer_name) {
+      return { success: false, error: 'Who paid the bill? Add the payer before finalizing.' }
+    }
+
     const unassigned = ((payments ?? []) as Array<{ method: string; account_id: string | null }>)
       .filter((p) => requiresAccount(p.method) && !p.account_id)
     if (unassigned.length > 0) {
