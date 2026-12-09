@@ -1,6 +1,7 @@
 import dynamic_ from 'next/dynamic'
 import { Topbar } from '@/components/layout/Topbar'
 import { UpsalesPanel } from '@/components/analytics/UpsalesPanel'
+import { SalesByPersonPanel } from '@/components/analytics/SalesByPersonPanel'
 
 // Defer recharts to a route-specific async chunk so it never ships on
 // non-analytics pages. ssr:false isn't allowed from a server component in
@@ -14,6 +15,7 @@ import {
   getDailyRevenue,
   getPackageTypeBreakdown,
   getRoomTypeUtilization,
+  getRevenueBySalesPerson,
 } from '@/lib/queries/analytics'
 import { getUpsalesSummary, type UpsalesSummary } from '@/lib/queries/upsales'
 import { todayDhaka, monthStartDhaka } from '@/lib/dates'
@@ -21,7 +23,7 @@ import { todayDhaka, monthStartDhaka } from '@/lib/dates'
 export const dynamic = 'force-dynamic'
 
 interface PageProps {
-  searchParams: { from?: string; to?: string }
+  searchParams: { from?: string; to?: string; sales_month?: string }
 }
 
 export default async function AnalyticsPage({ searchParams }: PageProps) {
@@ -32,14 +34,25 @@ export default async function AnalyticsPage({ searchParams }: PageProps) {
   const from = searchParams.from ?? monthStartDhaka(today)
   const to   = searchParams.to   ?? new Date(Date.UTC(ty, tm, 0)).toISOString().slice(0, 10)
 
-  // All five independent — one parallel round (upsales stays best-effort:
+  // Revenue by sales person has its own month (defaults to this month).
+  const salesMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.sales_month ?? '') ? searchParams.sales_month! : today.slice(0, 7)
+  const hrefFor = (m: string) => {
+    const sp = new URLSearchParams()
+    if (searchParams.from) sp.set('from', searchParams.from)
+    if (searchParams.to) sp.set('to', searchParams.to)
+    sp.set('sales_month', m)
+    return `/analytics?${sp.toString()}#sales-by-person`
+  }
+
+  // All independent — one parallel round (upsales stays best-effort:
   // the checkout module may not be migrated yet).
-  const [summary, daily, packages, rooms, upsales] = await Promise.all([
+  const [summary, daily, packages, rooms, upsales, bySales] = await Promise.all([
     getTotalsSummary(from, to),
     getDailyRevenue(from, to),
     getPackageTypeBreakdown(from, to),
     getRoomTypeUtilization(from, to),
     getUpsalesSummary({ from, to }).catch(() => null as UpsalesSummary | null),
+    getRevenueBySalesPerson(salesMonth),
   ])
 
   return (
@@ -54,6 +67,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps) {
           packages={packages}
           rooms={rooms}
         />
+        <div id="sales-by-person" className="scroll-mt-4">
+          <SalesByPersonPanel data={bySales} hrefFor={hrefFor} />
+        </div>
         {upsales && <UpsalesPanel data={upsales} />}
       </div>
     </div>

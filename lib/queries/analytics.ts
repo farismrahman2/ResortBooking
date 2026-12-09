@@ -1,7 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { calcChargesTotal } from '@/lib/checkout/totals'
 import type { RoomType } from '@/lib/supabase/types'
-import { bookingRevenue } from '@/lib/reports/booking-revenue'
+import { bookingRevenue, REVENUE_STATUS_LIST } from '@/lib/reports/booking-revenue'
+import { monthRange, prevMonth, salesByPerson, type SalesBookingRow, type SalesByPerson } from '@/lib/analytics/sales-by-person'
 
 /**
  * ANALYTICS QUERIES
@@ -307,4 +308,29 @@ export async function getRoomTypeUtilization(from: string, to: string): Promise<
   // Sort by revenue descending
   result.sort((a, b) => b.paid_revenue - a.paid_revenue)
   return result
+}
+
+// ─── Revenue by sales person (one month, by visit date) ─────────────────────
+
+/** Who brought in how much for `month` (YYYY-MM), with the month before. */
+export async function getRevenueBySalesPerson(month: string): Promise<SalesByPerson> {
+  const supabase = createClient()
+  const from = monthRange(prevMonth(month)).from
+  const to   = monthRange(month).to
+  const { data, error } = await supabase
+    .from('bookings')
+    .select('visit_date, status, total, advance_paid, sales_employee_id')
+    .gte('visit_date', from)
+    .lte('visit_date', to)
+    .in('status', REVENUE_STATUS_LIST)
+  if (error) throw new Error(`[analytics.getRevenueBySalesPerson] ${error.message}`)
+  const rows = (data ?? []) as SalesBookingRow[]
+
+  const ids = [...new Set(rows.map((r) => r.sales_employee_id).filter(Boolean) as string[])]
+  const names = new Map<string, string>()
+  if (ids.length) {
+    const { data: emps } = await supabase.from('employees').select('id, full_name').in('id', ids)
+    for (const e of (emps ?? []) as Array<{ id: string; full_name: string }>) names.set(e.id, e.full_name)
+  }
+  return salesByPerson(month, rows, names)
 }
