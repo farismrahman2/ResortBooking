@@ -876,6 +876,8 @@ export interface QuoteWithRooms extends QuoteRow {
 /** Booking with its rooms (joined) */
 export interface BookingWithRooms extends BookingRow {
   rooms: BookingRoomRow[]
+  /** The bill after checkout (list view): extras, checkout discount and payments included. */
+  final?: import('@/lib/bookings/final-bill').FinalBill
   /** Populated for package_type 'group'; absent otherwise. */
   days?: GroupDayWithRooms[]
 }

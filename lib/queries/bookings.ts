@@ -1,3 +1,4 @@
+import { finalBill } from '@/lib/bookings/final-bill'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { sanitizeSearch } from '@/lib/utils'
 import type { BookingWithRooms, BookingStatus, GroupDayWithRooms } from '@/lib/supabase/types'
@@ -37,7 +38,8 @@ const BOOKING_LIST_COLUMNS = `
   status, sales_employee_id, is_corporate, company_name, corporate_account_id,
   package_name:package_snapshot->>name,
   created_at, updated_at,
-  booking_rooms(*)
+  booking_rooms(*),
+  checkout:checkouts(status, discount_amount, charges:checkout_charges(amount, quantity, unit_price), payments:checkout_payments(amount))
 `
 
 /** Fetch bookings with their rooms (list view — line_items/extra_items omitted) */
@@ -68,8 +70,11 @@ export async function getBookings(filters: BookingFilters = {}): Promise<Booking
 
   const { data, error } = await query
   if (error) throw new Error(`getBookings: ${error.message}`)
-  return (data ?? []).map(({ package_name, ...b }: any) => ({   // eslint-disable-line @typescript-eslint/no-explicit-any
+  return (data ?? []).map(({ package_name, checkout, ...b }: any) => ({   // eslint-disable-line @typescript-eslint/no-explicit-any
     ...b, package_snapshot: { name: package_name ?? null }, rooms: b.booking_rooms ?? [],
+    // The bill after checkout (extras, checkout discount and payments) — the
+    // list used to show only the original booking total and balance.
+    final: finalBill({ ...b, checkout }),
   }))
 }
 

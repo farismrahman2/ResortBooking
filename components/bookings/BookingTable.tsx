@@ -110,14 +110,33 @@ export function BookingTable({ bookings }: BookingTableProps) {
     {
       key: 'total', header: 'Total', align: 'right',
       className: 'font-mono font-semibold text-gray-900 whitespace-nowrap',
-      render: (b) => formatBDT(b.total),
+      render: (b) => {
+        const f = b.final
+        if (!f || (f.extras === 0 && f.checkoutDiscount === 0)) return formatBDT(b.total)
+        return (
+          <span className="inline-flex flex-col items-end leading-tight">
+            {formatBDT(f.finalTotal)}
+            <span className="font-sans text-[11px] font-normal text-violet-700">
+              {f.extras > 0 ? `+${formatBDT(f.extras)} at checkout` : ''}
+              {f.extras > 0 && f.checkoutDiscount > 0 ? ' · ' : ''}
+              {f.checkoutDiscount > 0 ? `−${formatBDT(f.checkoutDiscount)} discount` : ''}
+            </span>
+          </span>
+        )
+      },
     },
     {
       key: 'remaining', header: 'Remaining', align: 'right',
       className: 'font-mono whitespace-nowrap',
-      render: (b) => b.remaining > 0
-        ? <span className="font-semibold text-red-600">{formatBDT(b.remaining)}</span>
-        : <span className="font-medium text-green-600">Paid</span>,
+      render: (b) => {
+        // After checkout, what is still owed counts extras and checkout payments.
+        const due = b.final ? b.final.due : b.remaining
+        if (b.status === 'cancelled') return <span className="text-gray-400">—</span>
+        if (b.final && b.final.refund > 0) return <span className="font-semibold text-teal-700">Refund {formatBDT(b.final.refund)}</span>
+        return due > 0
+          ? <span className="font-semibold text-red-600">{formatBDT(due)}</span>
+          : <span className="font-medium text-green-600">Paid</span>
+      },
     },
     {
       key: 'phone', header: 'Phone', card: 'meta',
