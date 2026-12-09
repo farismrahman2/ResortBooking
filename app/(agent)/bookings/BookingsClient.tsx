@@ -7,7 +7,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { BookingTable } from '@/components/bookings/BookingTable'
 import type { BookingWithRooms } from '@/lib/supabase/types'
 
-type TabId   = 'all' | 'confirmed' | 'cancelled'
+type TabId   = 'all' | 'confirmed' | 'checked_out' | 'no_show' | 'cancelled'
 type SortDir = 'asc' | 'desc'
 
 interface BookingsClientProps {
@@ -33,15 +33,16 @@ export function BookingsClient({ bookings }: BookingsClientProps) {
   }, [bookings])
 
   const counts = useMemo(() => {
-    const confirmed = bookings.filter((b) => b.status === 'confirmed').length
-    const cancelled = bookings.filter((b) => b.status === 'cancelled').length
-    return { all: bookings.length, confirmed, cancelled }
+    const by = (s: string) => bookings.filter((b) => b.status === s).length
+    return { all: bookings.length, confirmed: by('confirmed'), checked_out: by('checked_out'), no_show: by('no_show'), cancelled: by('cancelled') }
   }, [bookings])
 
   const tabs = [
     { id: 'all',       label: 'All',       count: counts.all },
-    { id: 'confirmed', label: 'Confirmed', count: counts.confirmed },
-    { id: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+    { id: 'confirmed',   label: 'Confirmed',   count: counts.confirmed },
+    { id: 'checked_out', label: 'Checked out', count: counts.checked_out },
+    { id: 'no_show',     label: 'No-show',     count: counts.no_show },
+    { id: 'cancelled',   label: 'Cancelled',   count: counts.cancelled },
   ]
 
   const filtered = useMemo<BookingWithRooms[]>(() => {
@@ -87,7 +88,11 @@ export function BookingsClient({ bookings }: BookingsClientProps) {
   return (
     <div className="flex flex-col gap-4">
       {/* Tab bar */}
-      <Tabs items={tabs} active={activeTab} onChange={(id) => setActiveTab(id as TabId)} />
+      <Tabs items={tabs} active={activeTab} onChange={(id) => {
+        setActiveTab(id as TabId)
+        // Past stays read newest first; upcoming ones soonest first.
+        setSortDir(id === 'checked_out' || id === 'no_show' || id === 'cancelled' ? 'desc' : 'asc')
+      }} />
 
       {/* Filters row */}
       <div className="flex flex-wrap items-center gap-3 px-1">

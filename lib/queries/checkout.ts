@@ -225,6 +225,8 @@ export async function listCheckoutCandidates(opts: {
   maxVisitDate?: string
   /** Floor visit_date at this ISO date (inclusive). Used to scope front_desk to a recent window. */
   minVisitDate?: string
+  /** Guest name, phone or booking number. Searches every past booking, not just the last 30 days. */
+  search?: string
 } = {}): Promise<CheckoutListRow[]> {
   const supabase = createClient()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -245,9 +247,12 @@ export async function listCheckoutCandidates(opts: {
   // 40 days ago checked out well inside the window. 60 days covers any
   // realistic stay; the exact cut is applied on the departure date below.
   const isPastDue = opts.filter === 'past_due'
+  const term = (opts.search ?? '').trim().replace(/[%,()*]/g, ' ').trim()
   const fromIso = isPastDue
     ? addDaysIso(today, -(PAST_DUE_WINDOW_DAYS * 2))
-    : (opts.minVisitDate ?? thirtyDaysAgoIso)
+    // A search reaches all history (a guest asking for last year's bill);
+    // a caller's own floor (the front desk window) still applies.
+    : (opts.minVisitDate ?? (term ? '1900-01-01' : thirtyDaysAgoIso))
   let query = db
     .from('bookings')
     .select(`
@@ -260,6 +265,7 @@ export async function listCheckoutCandidates(opts: {
     // ~110 bookings a month, so a 60-day window needs well over the default.
     .limit(isPastDue ? 500 : 200)
   if (opts.maxVisitDate) query = query.lte('visit_date', opts.maxVisitDate)
+  if (term) query = query.or(`customer_name.ilike.%${term}%,customer_phone.ilike.%${term}%,booking_number.ilike.%${term}%`)
   const { data: bookings } = await query
 
   const ids = (bookings ?? []).map((b: any) => b.id) as string[]
@@ -353,7 +359,8 @@ export async function listCheckoutCandidates(opts: {
     case 'drafts':
       return rows.filter((r) => r.checkout?.status === 'draft')
     case 'finalized':
-      return rows.filter((r) => r.checkout?.status === 'finalized')
+      // Checked out: the checkout was finalized (or the booking was closed as checked out).
+      return rows.filter((r) => r.checkout?.status === 'finalized' || r.booking_status === 'checked_out')
     case 'past_due':
       // Guests who have LEFT and still owe. Today's departures are excluded —
       // they are not late, they are the desk's current work, and they already

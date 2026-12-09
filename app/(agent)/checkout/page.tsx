@@ -12,7 +12,7 @@ import { formatDate } from '@/lib/formatters/dates'
 export const dynamic = 'force-dynamic'
 
 interface PageProps {
-  searchParams: { filter?: string }
+  searchParams: { filter?: string; q?: string }
 }
 
 const VALID_FILTERS = ['today', 'past_due', 'drafts', 'finalized', 'all'] as const
@@ -21,9 +21,11 @@ type Filter = typeof VALID_FILTERS[number]
 export default async function CheckoutListPage({ searchParams }: PageProps) {
   await requirePermission('checkout', 'read')
 
+  const q = (searchParams.q ?? '').trim()
+  // A search looks across every past checkout unless a tab was picked.
   const filter: Filter = VALID_FILTERS.includes(searchParams.filter as Filter)
     ? (searchParams.filter as Filter)
-    : 'today'
+    : q ? 'all' : 'today'
 
   // Front desk only sees bookings within today − 3 days through today + 2
   // days. Other roles keep the default 30-day past window and no future cap.
@@ -47,7 +49,7 @@ export default async function CheckoutListPage({ searchParams }: PageProps) {
     // is exactly who this tab exists to surface.
     const [listed, pastDue] = await Promise.all([
       listCheckoutCandidates(
-        isPastDue ? { filter } : { filter, maxVisitDate, minVisitDate },
+        isPastDue ? { filter, search: q } : { filter, maxVisitDate, minVisitDate, search: q },
       ),
       // The badge is always live, so nobody has to open the tab to learn it
       // is empty. Reuses the same call the tab itself makes.
@@ -71,7 +73,13 @@ export default async function CheckoutListPage({ searchParams }: PageProps) {
       <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 space-y-4">
         {migrationError && <MigrationErrorBanner error={migrationError} />}
 
-        <CheckoutFilterBar active={filter} pastDueCount={pastDueCount} />
+        <CheckoutFilterBar active={filter} pastDueCount={pastDueCount} q={q} />
+        {q && (
+          <p className="text-sm text-gray-600">
+            {rows.length} result{rows.length === 1 ? '' : 's'} for <b>“{q}”</b>
+            {isFrontDesk ? ' in the last few days' : ' across all past stays'}.
+          </p>
+        )}
 
         {isPastDue && rows.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
@@ -92,14 +100,16 @@ export default async function CheckoutListPage({ searchParams }: PageProps) {
         {rows.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white p-12 text-center">
             <p className="text-sm font-medium text-gray-700">
-              {filter === 'today'
+              {q
+                ? `No bookings match “${q}”.`
+                : filter === 'today'
                 ? 'No checkouts today.'
                 : filter === 'past_due'
                   ? `Nothing uncollected in the last ${PAST_DUE_WINDOW_DAYS} days.`
                   : filter === 'drafts'
                     ? 'No draft checkouts.'
                     : filter === 'finalized'
-                      ? 'No finalized checkouts in the last 30 days.'
+                      ? 'No checked-out bookings in the last 30 days. Search by name, phone or booking number to find older ones.'
                       : 'No bookings match.'}
             </p>
             <p className="mt-1 text-xs text-gray-500">
