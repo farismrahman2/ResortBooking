@@ -165,6 +165,10 @@ export default async function SettingsPage() {
                 </span>
               </CardTitle>
             </CardHeader>
+            <p className="mb-3 text-xs text-gray-500">
+              Every day government offices are closed. Stays on these days (and the night before) count 0.8× for sales commission.
+              Tick “Holiday price” on a date to charge packages&apos; holiday adult rate that day.
+            </p>
             <HolidayManager initialHolidays={holidays} />
           </Card>
 

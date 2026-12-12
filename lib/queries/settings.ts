@@ -34,7 +34,8 @@ export const getHolidayDateStrings = cachedRef<string[]>(
   async (db) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (db as any)
-      .from('holiday_dates').select('date').order('date', { ascending: true })
+      // Pricing only: dates marked to charge the holiday rate.
+      .from('holiday_dates').select('date').eq('holiday_rate', true).order('date', { ascending: true })
     if (error) throw new Error(`getHolidayDateStrings: ${error.message}`)
     return ((data ?? []) as { date: string }[]).map((d) => d.date)
   },

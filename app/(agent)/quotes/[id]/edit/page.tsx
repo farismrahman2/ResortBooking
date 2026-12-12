@@ -58,7 +58,8 @@ export default async function EditQuotePage({ params }: PageProps) {
     redirect(`/quotes/${params.id}`)
   }
 
-  const holidayDates = holidays.map((h) => h.date)
+  // Pricing uses only dates marked to charge the holiday rate.
+  const holidayDates = holidays.filter((h) => h.holiday_rate !== false).map((h) => h.date)
 
   // Map stored quote_rooms → RoomSelection[]
   const prefilledRooms = quote.rooms.map((r) => ({

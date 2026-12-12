@@ -73,7 +73,7 @@ export async function upsertSettings(
 }
 
 /** Add a new holiday date */
-export async function addHolidayDate(date: string, label: string): Promise<ActionData<{ id: string }>> {
+export async function addHolidayDate(date: string, label: string, opts: { kind?: string; holiday_rate?: boolean } = {}): Promise<ActionData<{ id: string }>> {
   await requirePermission('settings', 'write')
   try {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { success: false, error: 'Pick a valid date' }
@@ -84,7 +84,11 @@ export async function addHolidayDate(date: string, label: string): Promise<Actio
     // until a full page reload.
     const { data, error } = await supabase
       .from('holiday_dates')
-      .insert({ date, label: label.trim() })
+      .insert({
+        date, label: label.trim(),
+        kind: ['general', 'executive', 'other'].includes(opts.kind ?? '') ? opts.kind : 'general',
+        holiday_rate: opts.holiday_rate ?? true,
+      } as never)
       .select('id')
       .single()
 
@@ -94,6 +98,22 @@ export async function addHolidayDate(date: string, label: string): Promise<Actio
     revalidateTag('holiday-dates')
     revalidatePath('/settings')
     return { success: true, data: { id: data.id } }
+  } catch (err) {
+    return { success: false, error: String(err) }
+  }
+}
+
+/** Turn the holiday price on or off for one date. */
+export async function setHolidayRate(id: string, on: boolean): Promise<ActionResult> {
+  await requirePermission('settings', 'write')
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (createClient() as any).from('holiday_dates').update({ holiday_rate: on }).eq('id', id)
+    if (error) return { success: false, error: error.message }
+    revalidateTag('settings')
+    revalidateTag('holiday-dates')
+    revalidatePath('/settings')
+    return { success: true }
   } catch (err) {
     return { success: false, error: String(err) }
   }

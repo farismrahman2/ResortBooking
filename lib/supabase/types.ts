@@ -94,6 +94,12 @@ export interface HolidayDateRow {
   id: string
   date: string     // ISO date string
   label: string
+  /** general | executive (executive-order holiday) | other */
+  kind?: string
+  /** Charge packages' holiday adult rate on this date. Off = marked for
+   *  reporting and commission only; prices stay as on a normal day. */
+  holiday_rate?: boolean
+  note?: string | null
   created_at: string
 }
 

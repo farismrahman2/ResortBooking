@@ -26,7 +26,8 @@ export default async function NewQuotePage() {
     listCashReceivers().catch(() => []),
   ])
 
-  const holidayDates = holidays.map((h) => h.date)
+  // Pricing uses only dates marked to charge the holiday rate.
+  const holidayDates = holidays.filter((h) => h.holiday_rate !== false).map((h) => h.date)
 
   return (
     <div className="flex h-full flex-col">
