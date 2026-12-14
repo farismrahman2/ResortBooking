@@ -717,6 +717,36 @@ export async function savePerson(input: { id?: string; name: string; designation
   return { success: true, data: { id: res.data.id } }
 }
 
+/**
+ * Quick-add a work category from a form's dropdown ("+ Add a new category…").
+ * Anyone who prepares requisitions or records spending can add one; renaming,
+ * reordering and hiding stay with the admin (Team & lists). An existing name
+ * (any letter case) is reused instead of duplicated; a hidden one is brought
+ * back. New ones sit just above "Other".
+ */
+export async function addWorkCategory(name: string): Promise<ActionData<{ id: string; name: string }>> {
+  const me = await gate(); if (typeof me === 'string') return fail(me)
+  if (!(me.is_admin || me.can_prepare || me.can_pay)) return fail('Only people who prepare requisitions or record spending can add a category.')
+  const clean = name?.trim().replace(/\s+/g, ' ')
+  if (!clean || clean.length < 2) return fail('Type the category name')
+  if (clean.length > 60) return fail('Keep the name under 60 characters')
+  const { data: all } = await db().from('ls_work_categories').select('id, name, sort_order, is_active')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (all ?? []) as any[]
+  const same = rows.find((r) => String(r.name).toLowerCase() === clean.toLowerCase())
+  if (same) {
+    if (!same.is_active) await db().from('ls_work_categories').update({ is_active: true }).eq('id', same.id)
+    refresh('/landscaping/team')
+    return { success: true, data: { id: same.id, name: same.name } }
+  }
+  const other = rows.find((r) => String(r.name).toLowerCase() === 'other')
+  const sort = other ? Math.max(1, Number(other.sort_order) - 1) : 1000
+  const { data, error } = await db().from('ls_work_categories').insert({ name: clean, sort_order: sort, is_active: true }).select('id, name').single()
+  if (error || !data) return fail(error?.message ?? 'Could not add the category')
+  refresh('/landscaping/team', '/landscaping/reports', '/landscaping/requisitions/new', '/landscaping/cash')
+  return { success: true, data: { id: data.id, name: data.name } }
+}
+
 /** Add, rename, reorder or hide a work category. Hidden ones stay on old records. */
 export async function saveWorkCategory(input: { id?: string; name: string; sort_order?: number; is_active?: boolean }): Promise<ActionData<{ id: string }>> {
   const me = await gate('admin'); if (typeof me === 'string') return fail(me)

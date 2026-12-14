@@ -1,9 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { Button } from '@/components/ui/Button'
+import { addWorkCategory } from '@/lib/actions/landscaping'
+import { safeCall } from '@/lib/actions/safe-call'
+import { toast } from '@/lib/toast'
 import { itemKey, rateJump } from '@/lib/landscaping/money'
 import { formatBDT } from '@/lib/formatters/currency'
 import { fmtDay } from './ui'
@@ -19,6 +23,7 @@ export type CategoryOpt = { id: string; name: string }
 export type ItemSuggestion = { description: string; unit: string | null; rate: number; date: string }
 
 const OTHER = '__other'
+const NEW_CATEGORY = '__new_category'
 
 export function recall(key: string): string | null {
   try { return window.localStorage.getItem(`ls.pick.${key}`) } catch { return null }
@@ -71,15 +76,57 @@ export function PersonPick({ label, people, personId, name, onChange, rememberKe
   )
 }
 
-export function CategoryPick({ categories, value, onChange, rememberKey, label = 'Work category', hint, error }: {
+export function CategoryPick({ categories, value, onChange, rememberKey, label = 'Work category', hint, error, emptyLabel = '— Choose category —', className, allowAdd = true }: {
   categories: CategoryOpt[]; value: string; onChange: (id: string) => void; rememberKey: string; label?: string; hint?: string; error?: string
+  /** First option's text ("— Not set —" on the spending form). */
+  emptyLabel?: string
+  className?: string
+  /** Show "+ Add a new category…" at the bottom of the list. */
+  allowAdd?: boolean
 }) {
-  useRememberedPick(rememberKey, value, onChange, categories.map((c) => c.id))
+  // Categories added from this dropdown show up straight away, before the page reloads.
+  const [added, setAdded] = useState<CategoryOpt[]>([])
+  const list = [...categories, ...added.filter((a) => !categories.some((c) => c.id === a.id))]
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [pending, start] = useTransition()
+  useRememberedPick(rememberKey, value, onChange, list.map((c) => c.id))
+
+  function save() {
+    if (name.trim().length < 2) { toast.error('Type the category name'); return }
+    start(async () => {
+      const r = await safeCall(() => addWorkCategory(name))
+      if (!r.success) { toast.error(r.error); return }
+      setAdded((prev) => (prev.some((c) => c.id === r.data.id) ? prev : [...prev, r.data]))
+      onChange(r.data.id)
+      toast.success(`“${r.data.name}” added`)
+      setAdding(false); setName('')
+    })
+  }
+
   return (
-    <Select label={label} hint={hint} error={error} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">— Choose category —</option>
-      {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-    </Select>
+    <div className="space-y-2">
+      <Select label={label} hint={adding ? undefined : hint} error={error} value={adding ? NEW_CATEGORY : value} className={className}
+        onChange={(e) => {
+          if (e.target.value === NEW_CATEGORY) { setAdding(true); return }
+          setAdding(false); onChange(e.target.value)
+        }}>
+        <option value="">{emptyLabel}</option>
+        {list.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {allowAdd && <option value={NEW_CATEGORY}>+ Add a new category…</option>}
+      </Select>
+      {adding && (
+        <div className="flex gap-2">
+          <div className="min-w-0 flex-1">
+            <Input aria-label="New category name" placeholder="e.g. Furniture" value={name} autoFocus
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }} />
+          </div>
+          <Button type="button" variant="primary" size="md" loading={pending} onClick={save}>Add</Button>
+          <Button type="button" variant="outline" size="md" onClick={() => { setAdding(false); setName('') }}>Cancel</Button>
+        </div>
+      )}
+    </div>
   )
 }
 

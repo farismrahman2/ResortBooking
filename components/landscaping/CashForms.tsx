@@ -12,7 +12,7 @@ import { formatBDT } from '@/lib/formatters/currency'
 import { safeCall } from '@/lib/actions/safe-call'
 import { toast } from '@/lib/toast'
 import { PhotoInput } from './PhotoInput'
-import { recall, remember, type CategoryOpt } from './Picks'
+import { CategoryPick, recall, remember, type CategoryOpt } from './Picks'
 import { TAP } from './ui'
 
 /** Stored when the last entry was business overhead (remember() skips empty values). */
@@ -107,11 +107,9 @@ export function ExpenseForm({ projects, categories = [] }: { projects: Array<{ i
             {projects.map((p) => <option key={p.id} value={p.id}>{p.label ?? p.code} · {p.title}</option>)}
           </Select>
           {categories.length > 0 && (
-            <Select label="Work category" value={workCategory} onChange={(e) => setWorkCategory(e.target.value)} className={TAP}
-              hint="e.g. masons for paving → Hardscape & paving; tree planting labour → Trees & plants">
-              <option value="">— Not set —</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
+            <CategoryPick categories={categories} value={workCategory} onChange={setWorkCategory} rememberKey="exp.category.pick"
+              emptyLabel="— Not set —" className={TAP}
+              hint="e.g. masons for paving → Hardscape & paving; tree planting labour → Trees & plants" />
           )}
           {category === 'labour' ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
