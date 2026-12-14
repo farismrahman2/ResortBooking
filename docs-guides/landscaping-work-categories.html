@@ -1,0 +1,157 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Work categories — how to guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:16mm 15mm}
+*{box-sizing:border-box}
+body{font:13.5px/1.55 Inter,system-ui,sans-serif;color:#1c2a22;margin:0}
+h1{font-size:26px;margin:0 0 4px;color:#0b4d2c;letter-spacing:-.01em}
+.sub{color:#5b6b61;margin:0 0 18px}
+h2{font-size:17px;margin:20px 0 8px;color:#0b4d2c;display:flex;align-items:center;gap:10px}
+h2 .n{width:26px;height:26px;border-radius:50%;background:#0f7a3d;color:#fff;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+p{margin:6px 0}
+ol,ul{margin:6px 0 6px 20px;padding:0}
+li{margin:3px 0}
+b.ui{background:#eef6f0;border:1px solid #cfe5d6;border-radius:5px;padding:0 6px;font-weight:600;color:#0b4d2c;white-space:nowrap}
+.path{display:inline-block;background:#f6f3ea;border:1px solid #e6dfcc;border-radius:6px;padding:4px 10px;font-weight:600;margin:4px 0}
+.box{border:1px solid #e3e7e4;border-radius:10px;padding:12px 14px;margin:10px 0;background:#fbfcfb}
+.tip{border-left:4px solid #ffb400;background:#fff8e6;padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start;break-inside:avoid}
+h2{break-after:avoid}
+table{break-inside:avoid}
+/* mock UI */
+.mock{border:1px solid #d6dbd8;border-radius:10px;background:#fff;padding:12px;font-size:12.5px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.mock .lab{font-weight:600;font-size:12px;color:#374151;margin-bottom:4px}
+.sel{border:2px solid #22a35a;border-radius:7px;padding:6px 10px;display:flex;justify-content:space-between}
+.list{border:1px solid #9ca3af;border-top:0;border-radius:0 0 6px 6px}
+.list div{padding:3px 10px}
+.list .hl{background:#1d6fd8;color:#fff}
+.list .add{color:#0f7a3d;font-weight:700;border-top:1px solid #e5e7eb}
+.row{display:flex;gap:6px;margin-top:8px}
+.in{flex:1;border:1px solid #cbd5d0;border-radius:7px;padding:6px 10px;color:#111}
+.btn{border-radius:7px;padding:6px 12px;font-weight:600}
+.btn.p{background:#0f7a3d;color:#fff}.btn.o{border:1px solid #cbd5d0;color:#374151}
+.toast{margin-top:8px;background:#0f7a3d;color:#fff;border-radius:7px;padding:6px 10px;font-weight:600;font-size:12px;display:inline-block}
+.cat{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eef0ef;padding:5px 0}
+.cat span.k{display:flex;gap:6px}
+.cat i{font-style:normal;border:1px solid #cbd5d0;border-radius:6px;padding:1px 8px;font-size:11px;color:#374151}
+.cat i.g{border:0;color:#0f7a3d;font-weight:600}
+.cap{font-size:11.5px;color:#6b7280;margin-top:6px;text-align:center}
+.pb{break-before:page}
+table{border-collapse:collapse;width:100%;margin:8px 0}
+td,th{border:1px solid #e3e7e4;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f3f6f4}
+</style></head><body>
+
+<h1>Work categories — how-to guide</h1>
+<p class="sub">Landscaping module · Garden Centre Resort · updated 14 December 2026</p>
+
+<div class="box">
+  <b>What's new</b>
+  <ul>
+    <li><b>“Furniture”</b> is now a work category (Department / Section).</li>
+    <li>Every work-category dropdown now ends with <b class="ui">+ Add a new category…</b> — add a missing category on the spot, without leaving the form.</li>
+    <li>The admin can still <b>rename, hide or reorder</b> categories in <b class="ui">Team &amp; lists</b>.</li>
+  </ul>
+</div>
+
+<h2><span class="n">1</span>Choose “Furniture” on a requisition</h2>
+<div class="two">
+  <div>
+    <p><span class="path">Landscaping → Requisitions → New requisition</span></p>
+    <ol>
+      <li>Open the <b class="ui">Work category (Department / Section)</b> dropdown.</li>
+      <li>Pick <b>Furniture</b> (between “Fencing &amp; nets” and “Tools &amp; equipment”).</li>
+      <li>Fill in the rest and send as usual. The category prints on the requisition slip.</li>
+    </ol>
+    <p>The same list appears in:</p>
+    <ul>
+      <li><span class="path">Requisitions → Enter a past paper slip</span></li>
+      <li><span class="path">Spending → Labour / food / other</span> (field “Work category”)</li>
+    </ul>
+  </div>
+  <div class="mock">
+    <div class="lab">Work category (Department / Section)</div>
+    <div class="sel"><span>Furniture</span><span>▾</span></div>
+    <div class="list">
+      <div>Electrical &amp; lighting</div>
+      <div>Fencing &amp; nets</div>
+      <div class="hl">Furniture</div>
+      <div>Tools &amp; equipment</div>
+      <div>Site running (labour, food, transport)</div>
+      <div>Other</div>
+      <div class="add">+ Add a new category…</div>
+    </div>
+    <div class="cap">The dropdown with the new option</div>
+  </div>
+</div>
+
+<h2><span class="n">2</span>Add a new category from the dropdown</h2>
+<div class="two">
+  <div>
+    <ol>
+      <li>Open any <b class="ui">Work category</b> dropdown (requisition, past slip, or spending form).</li>
+      <li>Scroll to the bottom and choose <b class="ui">+ Add a new category…</b></li>
+      <li>Type the name, e.g. <i>Water features</i>.</li>
+      <li>Press <b class="ui">Add</b> (or Enter). It is saved, selected on your form, and available to everyone from now on.</li>
+    </ol>
+    <div class="tip"><b>Good to know</b>
+      <ul>
+        <li>Typing a name that already exists (any capitals) just selects the existing one — no duplicates.</li>
+        <li>If that name was hidden earlier, it comes back on the list.</li>
+        <li>New categories appear just above “Other”.</li>
+        <li>Who can add: anyone set to <b>Prepare</b> requisitions or <b>Pay</b>, and the admin.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="mock">
+    <div class="lab">Work category (Department / Section)</div>
+    <div class="sel"><span>+ Add a new category…</span><span>▾</span></div>
+    <div class="row"><span class="in">Water features</span><span class="btn p">Add</span><span class="btn o">Cancel</span></div>
+    <div class="toast">✓ “Water features” added</div>
+    <div class="cap">Type the name, press Add — it is selected straight away</div>
+  </div>
+</div>
+
+<h2><span class="n">3</span>Manage the list (admin)</h2>
+<div class="two">
+  <div>
+    <p><span class="path">Landscaping → Team &amp; lists → Work categories</span><br>
+    <small>On a phone: tap <b>More</b> in the bottom bar → <b>Team &amp; lists</b>.</small></p>
+    <ul>
+      <li><b class="ui">Rename</b> — fix spelling or wording; old records show the new name.</li>
+      <li><b class="ui">Hide</b> — removes it from the dropdowns. Old requisitions and reports keep it.</li>
+      <li><b class="ui">Show again</b> — brings a hidden category back.</li>
+      <li><b class="ui">New category → Add</b> — the same as adding from the dropdown.</li>
+    </ul>
+    <div class="tip">Prefer <b>Hide</b> over creating near-duplicates (e.g. “Furniture” and “Furnitures”). Fewer, clear categories make the spending report more useful.</div>
+  </div>
+  <div class="mock">
+    <div class="lab" style="font-size:13px">Work categories</div>
+    <div class="cat"><span>Fencing &amp; nets</span><span class="k"><i class="g">Rename</i><i>Hide</i></span></div>
+    <div class="cat"><span>Furniture</span><span class="k"><i class="g">Rename</i><i>Hide</i></span></div>
+    <div class="cat"><span>Tools &amp; equipment</span><span class="k"><i class="g">Rename</i><i>Hide</i></span></div>
+    <div class="cat"><span style="color:#9ca3af">Old category (hidden)</span><span class="k"><i>Show again</i></span></div>
+    <div class="row"><span class="in" style="color:#9ca3af">New category</span><span class="btn p">+ Add</span></div>
+    <div class="cap">Team &amp; lists — admin view</div>
+  </div>
+</div>
+
+<h2><span class="n">4</span>Where categories show up</h2>
+<table>
+  <tr><th>Place</th><th>What you see</th></tr>
+  <tr><td>Requisition slip (print / PDF)</td><td>The work category as the Department / Section</td></tr>
+  <tr><td><span class="path">Landscaping → Reports</span></td><td>Spending grouped by work category — Furniture gets its own line once used</td></tr>
+  <tr><td><span class="path">Landscaping → Spending</span></td><td>Labour, food and other entries tagged with their category</td></tr>
+</table>
+
+<h2><span class="n">5</span>Quick reference</h2>
+<table>
+  <tr><th>I want to…</th><th>Go to</th></tr>
+  <tr><td>Use Furniture on a new requisition</td><td>Requisitions → New requisition → Work category → Furniture</td></tr>
+  <tr><td>Add a category that's missing</td><td>Any Work category dropdown → + Add a new category…</td></tr>
+  <tr><td>Rename or hide a category</td><td>Team &amp; lists → Work categories (admin)</td></tr>
+  <tr><td>See spending per category</td><td>Reports</td></tr>
+</table>
+</body></html>
